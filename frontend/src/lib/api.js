@@ -20,7 +20,7 @@ function resolveMedia(data) {
   if (!data || typeof data !== 'object') return data;
   if (Array.isArray(data)) return data.map(resolveMedia);
   for (const [key, value] of Object.entries(data)) {
-    if ((key === 'file_path' || key === 'cover_photo' || key === 'selfie_path' || key === 'selfieUrl' || key === 'photoUrl') && typeof value === 'string') {
+    if ((key === 'file_path' || key === 'cover_photo' || key === 'cover_url' || key === 'selfie_path' || key === 'selfieUrl' || key === 'photoUrl') && typeof value === 'string') {
       data[key] = mediaUrl(value);
     } else if (value && typeof value === 'object') {
       data[key] = resolveMedia(value);
@@ -48,12 +48,18 @@ export const eventsAPI = {
   getFolders: (id) => api.get(`/api/events/${id}/folders`),
   delete: (id) => api.delete(`/api/events/${id}`),
   purgeAll: () => api.post('/api/events/purge-all-data'),
+  update: (id, data) => api.patch(`/api/events/${id}`, data),
+  photos: (id) => api.get(`/api/events/${id}/photos`),
+  renameCategory: (id, fromName, toName) =>
+    api.post(`/api/events/${id}/categories/rename`, { from_name: fromName, to_name: toName }),
 };
 
 export const galleryAPI = {
   access: (accessCode, password) =>
     api.post('/api/gallery/access', { access_code: accessCode, password }),
   getGuestGallery: (guestId) => api.get(`/api/gallery/guest/${guestId}`),
+  // Open a client album from its share link (/e/:slug)
+  openLink: (slug) => api.get(`/api/gallery/link/${encodeURIComponent(slug)}`),
 };
 
 export const photosAPI = {
@@ -67,6 +73,19 @@ export const photosAPI = {
     api.get(`/api/photos/event/${eventId}`, {
       headers: galleryAuthHeader(),
     }),
+  // Instant selfie search inside a client album (uses the album session token)
+  searchByFace: (formData, eventId) => {
+    formData.append('event_id', eventId);
+    return api.post('/api/photos/search', formData, {
+      headers: { 'Content-Type': 'multipart/form-data', ...galleryAuthHeader() },
+    });
+  },
+};
+
+export const adminPhotosAPI = {
+  moveToChapter: (photoIds, category) =>
+    api.post('/api/photos/bulk-category', { photo_ids: photoIds, category }),
+  remove: (photoIds) => api.post('/api/photos/bulk-delete', { photo_ids: photoIds }),
 };
 
 export const guestsAPI = {

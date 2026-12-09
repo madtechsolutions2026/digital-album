@@ -423,3 +423,115 @@ async def get_event_photos(
     }
     event_photos_cache.set(cache_key, response)
     return response
+
+
+# --- Studio photo management ------------------------------------------------
+
+from pydantic import BaseModel, Field as PydField
+from typing import List as _List
+
+
+class BulkCategoryUpdate(BaseModel):
+    photo_ids: _List[int] = PydField(..., min_length=1, max_length=2000)
+    category: Optional[str] = PydField(None, max_length=100)
+
+
+class BulkDelete(BaseModel):
+    photo_ids: _List[int] = PydField(..., min_length=1, max_length=2000)
+
+
+def _delete_stored_file(file_path: str) -> bool:
+    """Remove a photo's image from R2 or local storage. Never raises."""
+    from urllib.parse import urlparse
+    from app.config import get_settings
+    try:
+        if get_settings().STORAGE_TYPE == 'r2':
+            from app.services.r2_storage import get_r2_storage_service
+            key = urlparse(file_path).path.lstrip('/')
+            return bool(get_r2_storage_service().delete_file(key))
+        return bool(FileStorageService().delete_file(file_path))
+    except Exception as e:
+        logger.warning(f"Failed to delete stored file {file_path}: {e}")
+        return False
+
+
+@router.post(
+    "/bulk-category",
+    status_code=status.HTTP_200_OK,
+    summary="Move photos to a chapter",
+)
+async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends(get_db)):
+    from sqlalchemy import select
+    from app.models.photo import Photo
+    from app.models.event import Event
+    from app.services.cache import event_photos_cache
+
+    category = (body.category or '').strip() or None
+    photos = (await db.execute(select(Photo).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+
+    event_ids = set()
+    for p in photos:
+        meta = dict(p.photo_metadata or {})
+        meta["category"] = category
+        p.photo_metadata = meta
+        event_ids.add(p.event_id)
+
+    # Make sure the chapter exists in each event's ordered list
+    if category:
+        for ev in (await db.execute(select(Event).where(Event.event_id.in_(event_ids)))).scalars().all():
+            cats = list(ev.categories or [])
+            if category not in cats:
+                ev.categories = cats + [category]
+
+    await db.commit()
+    for eid in event_ids:
+        event_photos_cache.invalidate(str(eid))
+
+    return {"success": True, "message": f"Moved {len(photos)} photo(s)", "data": {"updated": len(photos)}}
+
+
+@router.post(
+    "/bulk-delete",
+    status_code=status.HTTP_200_OK,
+    summary="Delete photos permanently (DB rows, face data, guest matches and stored files)",
+)
+async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db)):
+    import asyncio
+    from sqlalchemy import select, delete
+    from app.models.photo import Photo
+    from app.models.event import Event
+    from app.models.guest_match import GuestMatch
+    from app.services.cache import event_photos_cache, events_list_cache
+
+    photos = (await db.execute(select(Photo).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+    ids = [p.photo_id for p in photos]
+    paths = [p.file_path for p in photos]
+    event_ids = {p.event_id for p in photos}
+
+    # Clear the album cover if it points at a photo being removed. The cover
+    # may be stored as the browser URL (/storage/<path> or a full URL), so
+    # match on the stored path as a suffix too.
+    def _is_cover(cover: str) -> bool:
+        return any(cover == fp or cover.endswith('/' + fp.lstrip('/')) for fp in paths)
+
+    for ev in (await db.execute(select(Event).where(Event.event_id.in_(event_ids)))).scalars().all():
+        if ev.cover_url and _is_cover(ev.cover_url):
+            ev.cover_url = None
+
+    if ids:
+        await db.execute(delete(GuestMatch).where(GuestMatch.photo_id.in_(ids)))
+    for p in photos:
+        await db.delete(p)
+    await db.commit()
+
+    files_deleted = sum(await asyncio.gather(*[asyncio.to_thread(_delete_stored_file, fp) for fp in paths]))
+
+    events_list_cache.invalidate("all")
+    for eid in event_ids:
+        event_photos_cache.invalidate(str(eid))
+
+    return {
+        "success": True,
+        "message": f"Deleted {len(photos)} photo(s)",
+        "data": {"deleted": len(photos), "files_deleted": files_deleted},
+    }

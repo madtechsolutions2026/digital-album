@@ -34,6 +34,11 @@ def generate_password(length: int = 8) -> str:
     return ''.join(secrets.choice(_CODE_ALPHABET) for _ in range(length))
 
 
+def generate_share_slug() -> str:
+    """Generate an unguessable URL-safe slug for a client share link."""
+    return secrets.token_urlsafe(12).replace('-', 'x').replace('_', 'z')
+
+
 def hash_password(password: str) -> str:
     """Hash a plaintext password for storage."""
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')

@@ -4,15 +4,18 @@ import {
   Folder, FolderArchive, FolderPlus, FolderUp, Grid2X2, ImagePlus,
   LayoutDashboard, Layers, Lock, Menu, MoreHorizontal,
   QrCode, RefreshCw, Search, Send, Shield, ShieldCheck, Sparkles, Trash2,
-  Upload, UserCheck, Users, X, Zap, Eye
+  Upload, UserCheck, Users, X, Zap, Eye, BookImage
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { albumStore } from './lib/albumStore';
 import { eventsAPI, galleryAPI, guestsAPI, photosAPI, mediaUrl } from './lib/api';
+import ClientAlbumView from './components/studio/ClientAlbumView';
+import CreateEventFlow from './components/studio/CreateEventFlow';
 
 const NAV_ITEMS = [
   { id: 'Overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'Events', label: 'Events', icon: Grid2X2 },
+  { id: 'Client album', label: 'Client album', icon: BookImage },
   { id: 'Guests', label: 'Guests', icon: Users },
   { id: 'Uploads', label: 'Uploads', icon: FolderUp },
   { id: 'Match review', label: 'Match review', icon: Sparkles },
@@ -20,6 +23,30 @@ const NAV_ITEMS = [
 ];
 
 const CATEGORIES = ['Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Pre-Wedding', 'Cocktail', 'Other'];
+
+// The event's own chapter order from the server, falling back to the fixed list
+function chaptersFor(event) {
+  return event?.categories?.length ? event.categories : CATEGORIES;
+}
+
+// Map a server event onto the console's local event shape
+function fromServerEvent(e, extra = {}) {
+  return {
+    id: e.event_id,
+    name: e.name,
+    place: e.venue || '',
+    venue: e.venue || '',
+    date: e.event_date ? e.event_date.split('T')[0] : '',
+    access_code: e.access_code,
+    share_slug: e.share_slug,
+    categories: e.categories || [],
+    cover_url: e.cover_url || null,
+    status: 'In progress',
+    photosCount: e.photo_count || 0,
+    guestsCount: 0,
+    ...extra,
+  };
+}
 
 function StatusBadge({ children }) {
   const styles = {
@@ -588,7 +615,9 @@ function GuestsView({ guests, onOpenGuestGallery }) {
 
 // 4. UPLOADS SCREEN (WHERE PHOTOGRAPHER UPLOADS CEREMONY PHOTOS)
 function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCategory = 'Haldi' }) {
-  const [category, setCategory] = useState(initialCategory);
+  const [category, setCategory] = useState(() =>
+    chaptersFor(activeEvent).includes(initialCategory) ? initialCategory : chaptersFor(activeEvent)[0]
+  );
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -750,7 +779,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-              {CATEGORIES.map(cat => {
+              {chaptersFor(activeEvent).map(cat => {
                 const count = getCategoryCount(cat);
                 const isSelected = category === cat;
                 return (
@@ -1120,8 +1149,12 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
   const readyCount = guests.length - pendingCount;
 
   const handleCopyLink = () => {
-    navigator.clipboard?.writeText(window.location.origin + `/guest/album?event_id=${activeEvent?.id || 1}`);
-    onShowToast('Private preview gallery link copied to clipboard!');
+    if (!activeEvent?.share_slug) {
+      onShowToast('This event has no client link yet. Open the Client album tab after the server update.');
+      return;
+    }
+    navigator.clipboard?.writeText(`${window.location.origin}/e/${activeEvent.share_slug}`);
+    onShowToast('Client album link copied.');
   };
 
   const handlePublish = () => {
@@ -1529,84 +1562,6 @@ function EventQrModal({ event, onClose }) {
 }
 
 // 9. NEW EVENT CREATION MODAL
-function NewEventModal({ onClose, onCreateEvent }) {
-  const [name, setName] = useState('');
-  const [date, setDate] = useState('2026-11-28');
-  const [place, setPlace] = useState('');
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!name) return;
-    const cleanWord = name.replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase();
-    const code = (cleanWord || 'WEDD') + '2026';
-    onCreateEvent({
-      id: Date.now(),
-      name,
-      date,
-      place: place || 'Wedding Venue',
-      access_code: code,
-      status: 'In progress',
-      tone: '#dcebdd',
-    });
-    onClose();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm p-4 flex items-center justify-center">
-      <div className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200"
-        >
-          <X size={15} />
-        </button>
-
-        <h3 className="display-font text-2xl font-bold text-[#1f3127]">Create Wedding Event</h3>
-        <p className="mt-1 text-xs text-[#829087]">Set up a celebration to print QR codes, receive selfies, and match photos.</p>
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <label className="block text-xs font-bold text-[#1f3127]">
-            Event / Couple Name
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              required
-              className="form-input mt-1.5"
-              placeholder="e.g. Priya & Siddharth or madhu"
-            />
-          </label>
-
-          <label className="block text-xs font-bold text-[#1f3127]">
-            Event Date
-            <input
-              type="date"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-              required
-              className="form-input mt-1.5"
-            />
-          </label>
-
-          <label className="block text-xs font-bold text-[#1f3127]">
-            Venue / City
-            <input
-              value={place}
-              onChange={e => setPlace(e.target.value)}
-              required
-              className="form-input mt-1.5"
-              placeholder="e.g. Hyderabad"
-            />
-          </label>
-
-          <button type="submit" className="primary-button w-full mt-2">
-            Create event & generate QR
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 // 10. PRIVATE GUEST GALLERY VIEW (CLIENT PERSONAL ALBUM)
 function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false }) {
   const [activeCategory, setActiveCategory] = useState('All');
@@ -1856,16 +1811,7 @@ export default function App() {
       const eventsList = res.data?.data?.events;
       if (Array.isArray(eventsList) && eventsList.length > 0) {
         eventsList.forEach(e => {
-          albumStore.saveEvent({
-            id: e.event_id,
-            name: e.name,
-            place: 'Hyderabad',
-            date: e.event_date ? e.event_date.split('T')[0] : '2026-11-24',
-            access_code: e.access_code,
-            status: 'In progress',
-            photosCount: e.photo_count || 0,
-            guestsCount: 0,
-          });
+          albumStore.saveEvent(fromServerEvent(e));
         });
         const currentLocal = albumStore.getEvents();
         setEvents(currentLocal);
@@ -1936,24 +1882,11 @@ export default function App() {
     refreshBackendData();
   };
 
-  const handleCreateEvent = async (newEvent) => {
-    try {
-      const res = await eventsAPI.create({
-        name: newEvent.name,
-        event_date: newEvent.date || new Date().toISOString().split('T')[0],
-      });
-      if (res.data?.success && res.data?.data) {
-        newEvent.id = res.data.data.event_id;
-        newEvent.access_code = res.data.data.access_code;
-      }
-    } catch (e) {
-      console.warn('Backend event creation note:', e);
-    }
-    const updated = albumStore.saveEvent(newEvent);
-    setEvents(updated);
-    setActiveEvent(newEvent);
-    setShowNewEventModal(false);
-    showToast(`Created new wedding event: ${newEvent.name}`);
+  // Called once the server has created the event (CreateEventFlow handles errors)
+  const handleEventCreated = (serverEvent) => {
+    const local = fromServerEvent(serverEvent);
+    setEvents(albumStore.saveEvent(local));
+    setActiveEvent(local);
   };
 
   const handleDeleteEvent = async (eventId) => {
@@ -2161,6 +2094,21 @@ export default function App() {
             />
           )}
 
+          {page === 'Client album' && (
+            <ClientAlbumView
+              activeEvent={activeEvent}
+              onShowToast={showToast}
+              onEventUpdated={(serverEvent) => {
+                const merged = fromServerEvent(serverEvent, {
+                  guestsCount: activeEvent?.guestsCount || 0,
+                  status: activeEvent?.status || 'In progress',
+                });
+                setEvents(albumStore.saveEvent(merged));
+                setActiveEvent(merged);
+              }}
+            />
+          )}
+
           {page === 'Guests' && (
             <GuestsView
               guests={guests}
@@ -2215,9 +2163,18 @@ export default function App() {
         )}
 
         {showNewEventModal && (
-          <NewEventModal
+          <CreateEventFlow
             onClose={() => setShowNewEventModal(false)}
-            onCreateEvent={handleCreateEvent}
+            onCreated={handleEventCreated}
+            onUpload={(cat) => {
+              if (cat) setUploadCategory(cat);
+              setPage('Uploads');
+              setShowNewEventModal(false);
+            }}
+            onOpenAlbumTab={() => {
+              setPage('Client album');
+              setShowNewEventModal(false);
+            }}
           />
         )}
 

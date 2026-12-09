@@ -8,7 +8,9 @@ Each event can have multiple photos uploaded to it.
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Integer, String, DateTime
+from typing import Optional
+
+from sqlalchemy import Integer, String, DateTime, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -69,6 +71,37 @@ class Event(Base):
         String(255),
         nullable=False,
         comment="Bcrypt hash of the access password (plaintext shown once at creation)",
+    )
+
+    # Shareable client link: /e/<share_slug> opens the album directly,
+    # no code/password needed. Long and random, so it isn't guessable.
+    share_slug: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        unique=True,
+        index=True,
+        comment="Random slug for the client share link",
+    )
+
+    venue: Mapped[Optional[str]] = mapped_column(
+        String(255),
+        nullable=True,
+        comment="Venue / city shown on the album cover",
+    )
+
+    cover_url: Mapped[Optional[str]] = mapped_column(
+        String(1024),
+        nullable=True,
+        comment="Photo URL used as the album cover (falls back to first photo)",
+    )
+
+    # Ordered list of chapter names (Haldi, Mehendi, Wedding...). Photos
+    # carry their chapter in photo_metadata["category"]; this list only
+    # controls order and lets empty chapters exist before uploads.
+    categories: Mapped[Optional[list]] = mapped_column(
+        JSON,
+        nullable=True,
+        comment="Ordered chapter names for this event",
     )
 
     # Timestamps

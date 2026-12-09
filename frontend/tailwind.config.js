@@ -47,11 +47,20 @@ export default {
           900: '#5a431f',
         },
         ink: '#1e1813',
+        // Client album palette - matches the Shoot @ Sight website
+        kumkum: '#4a3b32',    // rich brown (website --text-secondary)
+        wine: '#1e1813',      // deep brown (website --text-primary / footer)
+        marigold: '#C6A15B',  // gold (website --accent)
+        porcelain: '#fdf8f3', // cream (website --bg-color)
+        blush: '#ece2d5',     // between cream and tan (website --bg-secondary)
+        album: '#1e1813',
         canvas: '#fdf8f3',
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Manrope', 'system-ui', 'sans-serif'],
         display: ['"Plus Jakarta Sans"', 'Manrope', 'system-ui', 'sans-serif'],
+        bodoni: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+        outfit: ['Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         'soft': '0 2px 8px -1px rgba(17, 24, 39, 0.06), 0 1px 4px -1px rgba(17, 24, 39, 0.04)',

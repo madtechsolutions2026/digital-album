@@ -30,3 +30,104 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 900px) { .desktop-sidebar { display: none; } .desktop-top-search { display: none; } .main-content { padding: 20px !important; } }
+
+/* Shoot @ Sight website fonts (variable woff2, copied from the website) */
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/cormorant-garamond-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/cormorant-garamond-500-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-400-normal.woff2') format('woff2');
+}
+
+/* ------------------------------------------------------------------ */
+/* Client album                                                        */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .album-root {
+    @apply bg-porcelain text-album font-outfit;
+    letter-spacing: 0;
+  }
+  .album-root h1,
+  .album-root h2,
+  .album-root h3 {
+    letter-spacing: 0;
+  }
+  .album-root .font-bodoni {
+    font-weight: 500;
+  }
+
+  /* Jharokha arch - the album's one signature shape */
+  .arch {
+    border-radius: 999px 999px 0.75rem 0.75rem;
+    overflow: hidden;
+  }
+
+  /* Editorial dense grid. Row height = column width / 1.5, so a landscape
+     tile (2 cols x 2 rows) is 3:2 and a portrait tile (1 x 2) is 3:4. */
+  .album-grid {
+    --cols: 2;
+    --gap: 3px;
+    container-type: inline-size;
+  }
+  .album-grid > .album-grid-inner {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: var(--gap);
+    grid-auto-rows: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) / 1.5);
+  }
+  @media (min-width: 768px) {
+    .album-grid { --cols: 4; --gap: 6px; }
+  }
+  @media (min-width: 1280px) {
+    .album-grid { --cols: 6; --gap: 6px; }
+  }
+  .tile-portrait { grid-column: span 1; grid-row: span 2; }
+  .tile-landscape { grid-column: span 2; grid-row: span 2; }
+  .tile-pano { grid-column: 1 / -1; grid-row: span 2; }
+  @media (min-width: 768px) {
+    .tile-hero { grid-column: span 4; grid-row: span 4; }
+  }
+
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+
+  .album-focus:focus-visible {
+    outline: 2px solid #E9A23B;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes coverDrift {
+  from { transform: scale(1.12); }
+  to { transform: scale(1); }
+}
+.cover-drift { animation: coverDrift 9s cubic-bezier(0.2, 0.6, 0.2, 1) both; }
+
+@keyframes scanLine {
+  0% { top: 8%; }
+  50% { top: 86%; }
+  100% { top: 8%; }
+}
+.scan-line { animation: scanLine 2.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-drift, .scan-line { animation: none; }
+}

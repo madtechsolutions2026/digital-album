@@ -6,7 +6,7 @@ This module provides endpoints for creating and managing wedding events.
 
 import logging
 from datetime import date
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +29,49 @@ class EventCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200, description="Event name")
     # Required - the events table has a NOT NULL constraint on event_date.
     event_date: date = Field(..., description="Event date")
+    venue: Optional[str] = Field(None, max_length=255, description="Venue / city")
+    categories: Optional[List[str]] = Field(None, description="Ordered chapter names, e.g. Haldi, Mehendi")
+
+
+class EventUpdate(BaseModel):
+    """Partial update - only fields that are sent are changed."""
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    event_date: Optional[date] = None
+    venue: Optional[str] = Field(None, max_length=255)
+    cover_url: Optional[str] = Field(None, max_length=1024)
+    categories: Optional[List[str]] = None
+
+
+class CategoryRename(BaseModel):
+    """Rename a chapter, or remove it (to_name empty) leaving its photos uncategorized."""
+    from_name: str = Field(..., min_length=1, max_length=100)
+    to_name: Optional[str] = Field(None, max_length=100)
+
+
+def clean_categories(names: Optional[List[str]]) -> List[str]:
+    """Trim, drop blanks and case-insensitive duplicates, keep order."""
+    seen, out = set(), []
+    for n in names or []:
+        n = (n or '').strip()[:100]
+        if n and n.lower() not in seen:
+            seen.add(n.lower())
+            out.append(n)
+    return out
+
+
+def serialize_event(event: Event, photo_count: int = 0) -> dict:
+    return {
+        "event_id": event.event_id,
+        "name": event.name,
+        "event_date": event.event_date.isoformat() if event.event_date else None,
+        "created_at": event.created_at.isoformat(),
+        "access_code": event.access_code,
+        "share_slug": event.share_slug,
+        "venue": event.venue,
+        "cover_url": event.cover_url,
+        "categories": event.categories or [],
+        "photo_count": photo_count,
+    }
 
 
 class EventResponse(BaseModel):
@@ -71,7 +114,9 @@ async def create_event(
     Returns:
         Created event details, including the one-time plaintext credentials
     """
-    from app.services.auth import generate_access_code, generate_password, hash_password
+    from app.services.auth import (
+        generate_access_code, generate_password, hash_password, generate_share_slug
+    )
 
     logger.info(f"Creating new event: {event_data.name}")
 
@@ -89,7 +134,10 @@ async def create_event(
         name=event_data.name,
         event_date=event_data.event_date,
         access_code=access_code,
-        password_hash=hash_password(password)
+        password_hash=hash_password(password),
+        share_slug=generate_share_slug(),
+        venue=(event_data.venue or '').strip() or None,
+        categories=clean_categories(event_data.categories),
     )
 
     db.add(event)
@@ -110,7 +158,10 @@ async def create_event(
             "event_date": event.event_date.isoformat() if event.event_date else None,
             "created_at": event.created_at.isoformat(),
             "access_code": access_code,
-            "password": password
+            "password": password,
+            "share_slug": event.share_slug,
+            "venue": event.venue,
+            "categories": event.categories or [],
         }
     }
 
@@ -142,33 +193,14 @@ async def list_events(
 
     # Get all events with photo counts
     result = await db.execute(
-        select(
-            Event.event_id,
-            Event.name,
-            Event.event_date,
-            Event.created_at,
-            Event.access_code,
-            func.count(Photo.photo_id).label('photo_count')
-        )
+        select(Event, func.count(Photo.photo_id).label('photo_count'))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
         .group_by(Event.event_id)
         .order_by(Event.created_at.desc())
     )
 
-    events_data = result.all()
+    events = [serialize_event(row[0], row[1]) for row in result.all()]
 
-    events = [
-        {
-            "event_id": row.event_id,
-            "name": row.name,
-            "event_date": row.event_date.isoformat() if row.event_date else None,
-            "created_at": row.created_at.isoformat(),
-            "access_code": row.access_code,
-            "photo_count": row.photo_count
-        }
-        for row in events_data
-    ]
-    
     logger.info(f"Retrieved {len(events)} events")
 
     response = {
@@ -207,35 +239,154 @@ async def get_event(
     
     # Get event with photo count
     result = await db.execute(
-        select(
-            Event.event_id,
-            Event.name,
-            Event.event_date,
-            Event.created_at,
-            Event.updated_at,
-            func.count(Photo.photo_id).label('photo_count')
-        )
+        select(Event, func.count(Photo.photo_id).label('photo_count'))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
         .where(Event.event_id == event_id)
         .group_by(Event.event_id)
     )
-    
-    event_data = result.first()
-    
-    if not event_data:
+
+    row = result.first()
+
+    if not row:
         raise EventNotFoundError(event_id)
-    
+
+    data = serialize_event(row[0], row[1])
+    data["updated_at"] = row[0].updated_at.isoformat()
     return {
         "success": True,
         "message": "Event retrieved successfully",
+        "data": data
+    }
+
+
+@router.patch(
+    "/{event_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Update event details, cover or chapter order",
+)
+async def update_event(
+    event_id: int,
+    update: EventUpdate,
+    db: AsyncSession = Depends(get_db)
+):
+    from app.models.photo import Photo
+    from app.services.cache import events_list_cache, event_photos_cache
+
+    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    if not event:
+        raise EventNotFoundError(event_id)
+
+    fields = update.model_dump(exclude_unset=True)
+    if fields.get("name"):
+        event.name = fields["name"].strip()
+    if fields.get("event_date"):
+        event.event_date = fields["event_date"]
+    if "venue" in fields:
+        event.venue = (fields["venue"] or '').strip() or None
+    if "cover_url" in fields:
+        event.cover_url = fields["cover_url"] or None
+    if "categories" in fields:
+        event.categories = clean_categories(fields["categories"])
+
+    await db.commit()
+    await db.refresh(event)
+
+    events_list_cache.invalidate("all")
+    event_photos_cache.invalidate(str(event_id))
+
+    count = (await db.execute(
+        select(func.count(Photo.photo_id)).where(Photo.event_id == event_id)
+    )).scalar_one()
+
+    return {"success": True, "message": "Event updated", "data": serialize_event(event, count)}
+
+
+@router.get(
+    "/{event_id}/photos",
+    status_code=status.HTTP_200_OK,
+    summary="List an event's photos for the studio console",
+)
+async def list_event_photos_admin(
+    event_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    from app.models.photo import Photo
+
+    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    if not event:
+        raise EventNotFoundError(event_id)
+
+    photos = (await db.execute(
+        select(Photo).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.asc())
+    )).scalars().all()
+
+    return {
+        "success": True,
+        "message": f"Retrieved {len(photos)} photos",
         "data": {
-            "event_id": event_data.event_id,
-            "name": event_data.name,
-            "event_date": event_data.event_date.isoformat() if event_data.event_date else None,
-            "created_at": event_data.created_at.isoformat(),
-            "updated_at": event_data.updated_at.isoformat(),
-            "photo_count": event_data.photo_count
-        }
+            "event_id": event_id,
+            "photos": [
+                {
+                    "photo_id": p.photo_id,
+                    "file_path": p.file_path,
+                    "category": (p.photo_metadata or {}).get("category"),
+                    "photo_metadata": p.photo_metadata,
+                    "uploaded_at": p.uploaded_at.isoformat(),
+                }
+                for p in photos
+            ],
+        },
+    }
+
+
+@router.post(
+    "/{event_id}/categories/rename",
+    status_code=status.HTTP_200_OK,
+    summary="Rename or remove a chapter",
+    description="Renames the chapter on every photo in it. With to_name empty, the chapter is "
+                "removed and its photos become uncategorized (photos are never deleted here).",
+)
+async def rename_category(
+    event_id: int,
+    body: CategoryRename,
+    db: AsyncSession = Depends(get_db)
+):
+    from app.models.photo import Photo
+    from app.services.cache import events_list_cache, event_photos_cache
+
+    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    if not event:
+        raise EventNotFoundError(event_id)
+
+    src = body.from_name.strip()
+    dst = (body.to_name or '').strip() or None
+
+    photos = (await db.execute(select(Photo).where(Photo.event_id == event_id))).scalars().all()
+    moved = 0
+    for p in photos:
+        meta = dict(p.photo_metadata or {})
+        if (meta.get("category") or '') == src:
+            meta["category"] = dst
+            p.photo_metadata = meta  # reassign so SQLAlchemy sees the JSON change
+            moved += 1
+
+    cats = list(event.categories or [])
+    if dst:
+        cats = [dst if c == src else c for c in cats]
+        if dst not in cats:
+            cats.append(dst)
+    else:
+        cats = [c for c in cats if c != src]
+    event.categories = clean_categories(cats)
+
+    await db.commit()
+    events_list_cache.invalidate("all")
+    event_photos_cache.invalidate(str(event_id))
+
+    return {
+        "success": True,
+        "message": f"Updated {moved} photo(s)",
+        "data": {"categories": event.categories, "photos_updated": moved},
     }
 
 
@@ -409,7 +560,7 @@ async def get_event_folders(
     )
     photos = photos_res.scalars().all()
 
-    STANDARD_FOLDERS = [
+    DEFAULT_FOLDERS = [
         "Haldi",
         "Mehendi",
         "Sangeet",
@@ -420,6 +571,7 @@ async def get_event_folders(
         "Other",
     ]
 
+    STANDARD_FOLDERS = event.categories or DEFAULT_FOLDERS
     folders_map = {f: {"name": f, "count": 0, "cover_url": None, "photos": []} for f in STANDARD_FOLDERS}
 
     for p in photos:

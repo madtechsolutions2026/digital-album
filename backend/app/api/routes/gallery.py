@@ -66,38 +66,74 @@ async def access_gallery(request: GalleryAccessRequest, response: Response, http
             logger.warning(f"Failed gallery access attempt for code={access_code}")
             raise ValidationError("Incorrect event code or password")
 
-        photo_count_result = await db.execute(
-            select(Photo).where(Photo.event_id == event.event_id)
-            .order_by(Photo.uploaded_at.desc())
-        )
-        photos = photo_count_result.scalars().all()
-        cover_photo = photos[0].file_path if photos else None
-
-        token = create_gallery_token(event.event_id)
-
-        # Let same-origin <img> requests load local files without exposing the
-        # gallery token in a URL. The API still requires the Bearer token.
-        response.set_cookie(
-            "dg_gallery_access",
-            token,
-            max_age=30 * 24 * 60 * 60,
-            secure=http_request.url.scheme == "https" or bool(os.environ.get("RAILWAY_ENVIRONMENT")),
-            httponly=True,
-            samesite="strict",
-            path="/",
-        )
-
         logger.info(f"Gallery unlocked: event_id={event.event_id}, name={event.name}")
+        payload = await _album_payload(db, event)
+        _set_gallery_cookie(response, http_request, payload["data"]["token"])
+        return payload
 
-        return {
-            "success": True,
-            "message": "Gallery unlocked successfully",
-            "data": {
-                "token": token,
-                "event_id": event.event_id,
-                "name": event.name,
-                "event_date": event.event_date.isoformat() if event.event_date else None,
-                "photo_count": len(photos),
-                "cover_photo": cover_photo,
-            }
+
+def _set_gallery_cookie(response: Response, http_request: Request, token: str) -> None:
+    # Let same-origin <img> requests load local files without exposing the
+    # gallery token in a URL. The API still requires the Bearer token.
+    response.set_cookie(
+        "dg_gallery_access",
+        token,
+        max_age=30 * 24 * 60 * 60,
+        secure=http_request.url.scheme == "https" or bool(os.environ.get("RAILWAY_ENVIRONMENT")),
+        httponly=True,
+        samesite="strict",
+        path="/",
+    )
+
+
+async def _album_payload(db, event: Event) -> dict:
+    """Session token + everything the album cover needs."""
+    from sqlalchemy import func
+
+    photo_count = (await db.execute(
+        select(func.count(Photo.photo_id)).where(Photo.event_id == event.event_id)
+    )).scalar_one()
+
+    cover = event.cover_url
+    if not cover:
+        cover = (await db.execute(
+            select(Photo.file_path).where(Photo.event_id == event.event_id)
+            .order_by(Photo.uploaded_at.asc()).limit(1)
+        )).scalar_one_or_none()
+
+    return {
+        "success": True,
+        "message": "Gallery unlocked successfully",
+        "data": {
+            "token": create_gallery_token(event.event_id),
+            "event_id": event.event_id,
+            "name": event.name,
+            "event_date": event.event_date.isoformat() if event.event_date else None,
+            "venue": event.venue,
+            "share_slug": event.share_slug,
+            "categories": event.categories or [],
+            "photo_count": photo_count,
+            "cover_photo": cover,
         }
+    }
+
+
+@router.get(
+    "/link/{share_slug}",
+    status_code=status.HTTP_200_OK,
+    summary="Open an album from its client share link",
+    description="The share link itself is the credential - returns a session token scoped to the event."
+)
+async def open_shared_gallery(share_slug: str, response: Response, http_request: Request):
+    async with async_session_maker() as db:
+        event = (await db.execute(
+            select(Event).where(Event.share_slug == share_slug.strip())
+        )).scalar_one_or_none()
+
+        if not event:
+            raise ValidationError("This album link is not valid. Ask your photographer for a new one.")
+
+        logger.info(f"Album opened via share link: event_id={event.event_id}")
+        payload = await _album_payload(db, event)
+        _set_gallery_cookie(response, http_request, payload["data"]["token"])
+        return payload
