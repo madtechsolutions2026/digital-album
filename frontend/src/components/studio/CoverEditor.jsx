@@ -113,8 +113,9 @@ export default function CoverEditor({ coverUrl, photos, chapters, busy, onSave }
 
 const PAGE = 60;
 
-function CoverPicker({ photos, chapters, current, onClose, onPick }) {
+export function CoverPicker({ photos, chapters, current, onClose, onPick, title = 'Choose the cover photo', startChapter }) {
   const [chapter, setChapter] = useState(() => {
+    if (startChapter) return startChapter;
     const own = photos.find((p) => p.file_path === current)?.category;
     return own && chapters.includes(own) ? own : 'All';
   });
@@ -138,12 +139,12 @@ function CoverPicker({ photos, chapters, current, onClose, onPick }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Choose the cover photo"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[88vh] w-full flex-col rounded-t-3xl bg-white md:max-w-4xl md:rounded-3xl"
       >
         <div className="flex items-center gap-3 border-b border-[#eeeae6] px-5 py-4">
-          <h3 className="display-font mr-auto text-[1.4rem] text-[#1e1813]">Choose the cover photo</h3>
+          <h3 className="display-font mr-auto text-[1.4rem] text-[#1e1813]">{title}</h3>
           <select value={chapter} onChange={(e) => setChapter(e.target.value)} className="form-input !w-auto !py-2" aria-label="Chapter">
             <option value="All">All photos</option>
             {chapters.map((c) => <option key={c} value={c}>{c}</option>)}

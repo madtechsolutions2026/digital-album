@@ -115,7 +115,14 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
             <ChapterManager
               chapters={chapters}
               counts={counts}
+              photos={photos}
               busy={busy}
+              onSetChapterCover={(photo) =>
+                run(async () => {
+                  await adminPhotosAPI.setChapterCover(photo.photo_id);
+                  await reloadAll();
+                }, `${photo.category} cover updated`)
+              }
               onReorder={(next) => update({ categories: next })}
               onAdd={(name) => update({ categories: [...chapters, name] }, `Added chapter ${name}`)}
               onRename={(from, to) =>

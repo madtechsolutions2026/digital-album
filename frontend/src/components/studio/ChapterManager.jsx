@@ -1,10 +1,24 @@
 import { useState } from 'react';
 import { ArrowUp, ArrowDown, Pencil, Trash2, Plus, Check, X } from 'lucide-react';
 import { CHAPTER_SUGGESTIONS } from '../../config/studio';
+import { sized, fallbackTo } from '../../lib/media';
+import { CoverPicker } from './CoverEditor';
+
+// Same rule as the client album's chapter cards: the chosen cover, else the
+// first portrait photo, else the first photo.
+function chapterCover(list) {
+  return (
+    list.find((p) => p.photo_metadata?.chapter_cover) ||
+    list.find((p) => { const s = p.photo_metadata?.stored_size; return s?.width && s?.height && s.height >= s.width; }) ||
+    list[0]
+  );
+}
 
 // Ordered chapter list. Order here = order in the client album.
-export default function ChapterManager({ chapters, counts, onReorder, onAdd, onRename, onRemove, busy }) {
+export default function ChapterManager({ chapters, counts, photos = [], onReorder, onAdd, onRename, onRemove, onSetChapterCover, busy }) {
   const [adding, setAdding] = useState('');
+  const [coverFor, setCoverFor] = useState(null); // chapter name whose cover is being picked
+  const inChapter = (c) => photos.filter((p) => p.category === c).sort((a, b) => a.photo_id - b.photo_id);
   const [editing, setEditing] = useState(null); // { from, value }
 
   const move = (i, d) => {
@@ -28,7 +42,7 @@ export default function ChapterManager({ chapters, counts, onReorder, onAdd, onR
     <section className="soft-card rounded-3xl p-5 md:p-6">
       <div className="flex items-baseline justify-between">
         <h3 className="display-font text-[1.5rem]">Chapters</h3>
-        <p className="text-xs text-[#201e1b]/50">Clients see them in this order</p>
+        <p className="text-xs text-[#201e1b]/50">Tap a photo to change that chapter's cover</p>
       </div>
 
       {chapters.length === 0 && (
@@ -41,6 +55,26 @@ export default function ChapterManager({ chapters, counts, onReorder, onAdd, onR
         {chapters.map((c, i) => (
           <li key={c} className="flex items-center gap-2 py-2.5">
             <span className="w-6 text-sm text-[#201e1b]/40 tabular-nums">{i + 1}</span>
+            {(() => {
+              const cover = chapterCover(inChapter(c));
+              return (
+                <button
+                  type="button"
+                  onClick={() => setCoverFor(c)}
+                  disabled={busy || !cover || !onSetChapterCover}
+                  title={`Change the ${c} cover`}
+                  aria-label={`Change the ${c} cover photo`}
+                  className="album-focus group relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#f0edea] ring-1 ring-[#e3e0dc] disabled:cursor-default"
+                >
+                  {cover && <img src={sized(cover.file_path, 640)} onError={fallbackTo(cover.file_path)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                  {cover && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
             {editing?.from === c ? (
               <form
                 className="flex-1 flex items-center gap-1.5"
@@ -101,6 +135,21 @@ export default function ChapterManager({ chapters, counts, onReorder, onAdd, onR
             </button>
           ))}
         </div>
+      )}
+      {coverFor && (
+        <CoverPicker
+          title={`Choose the ${coverFor} cover`}
+          photos={inChapter(coverFor)}
+          chapters={[coverFor]}
+          startChapter={coverFor}
+          current={chapterCover(inChapter(coverFor))?.file_path}
+          onClose={() => setCoverFor(null)}
+          onPick={(url) => {
+            const photo = photos.find((p) => p.file_path === url);
+            setCoverFor(null);
+            if (photo) onSetChapterCover(photo);
+          }}
+        />
       )}
     </section>
   );
