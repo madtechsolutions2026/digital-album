@@ -7,7 +7,7 @@ This module defines API endpoints for photo upload and face search operations.
 import logging
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, Header, UploadFile, File, Form, status
+from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from sqlalchemy.orm import noload
@@ -489,6 +489,44 @@ async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends
         event_photos_cache.invalidate(str(eid))
 
     return {"success": True, "message": f"Moved {len(photos)} photo(s)", "data": {"updated": len(photos)}}
+
+
+@router.post(
+    "/{photo_id}/chapter-cover",
+    status_code=status.HTTP_200_OK,
+    summary="Use this photo as the cover card of its chapter",
+)
+async def set_chapter_cover(photo_id: int, db: AsyncSession = Depends(get_db)):
+    from sqlalchemy import select
+    from app.models.photo import Photo
+    from app.services.cache import event_photos_cache
+
+    photo = (await db.execute(
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id == photo_id)
+    )).scalar_one_or_none()
+    if photo is None:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    category = (photo.photo_metadata or {}).get("category")
+    if not category:
+        raise HTTPException(status_code=400, detail="Put this photo in a chapter first")
+
+    # One cover per chapter: clear the flag on the chapter's other photos
+    siblings = (await db.execute(
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == photo.event_id)
+    )).scalars().all()
+    for p in siblings:
+        meta = dict(p.photo_metadata or {})
+        if meta.get("category") != category:
+            continue
+        if p.photo_id == photo_id:
+            meta["chapter_cover"] = True
+        elif meta.pop("chapter_cover", None) is None:
+            continue
+        p.photo_metadata = meta
+
+    await db.commit()
+    event_photos_cache.invalidate(str(photo.event_id))
+    return {"success": True, "message": f"Cover set for {category}", "data": {"photo_id": photo_id, "category": category}}
 
 
 @router.post(

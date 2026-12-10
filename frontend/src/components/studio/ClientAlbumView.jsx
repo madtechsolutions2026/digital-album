@@ -196,6 +196,12 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
               }, `Deleted ${ids.length} photo${ids.length > 1 ? 's' : ''}`)
             }
             onSetCover={(url) => update({ cover_url: url }, 'Album cover updated')}
+            onSetChapterCover={(photo) =>
+              run(async () => {
+                await adminPhotosAPI.setChapterCover(photo.photo_id);
+                await reloadAll();
+              }, `${photo.category} cover updated`)
+            }
           />
         </div>
       )}

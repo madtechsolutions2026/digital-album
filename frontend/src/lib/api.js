@@ -90,6 +90,7 @@ export const adminPhotosAPI = {
   moveToChapter: (photoIds, category) =>
     api.post('/api/photos/bulk-category', { photo_ids: photoIds, category }),
   remove: (photoIds) => api.post('/api/photos/bulk-delete', { photo_ids: photoIds }),
+  setChapterCover: (photoId) => api.post(`/api/photos/${photoId}/chapter-cover`),
 };
 
 export const guestsAPI = {

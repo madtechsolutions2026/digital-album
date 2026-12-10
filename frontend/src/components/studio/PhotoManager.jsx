@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { sized, sizedSet, fallbackTo } from '../../lib/media';
-import { Check, Trash2, Star, FolderInput, X } from 'lucide-react';
+import { Check, Trash2, Star, FolderInput, X, BookImage } from 'lucide-react';
 import { UNCATEGORIZED } from '../../lib/album';
 
-export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDelete, onSetCover, busy }) {
+export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDelete, onSetCover, onSetChapterCover, busy }) {
   const [filter, setFilter] = useState('__all');
   const [selected, setSelected] = useState(new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -37,7 +37,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
     <section className="soft-card rounded-3xl p-5 md:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="display-font text-[1.5rem]">Photos</h3>
-        <p className="text-xs text-[#201e1b]/50">Tap photos to select them</p>
+        <p className="text-xs text-[#201e1b]/50">Tap a photo to make it a cover, move it or delete it</p>
       </div>
 
       <div className="mt-3 -mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1">
@@ -72,6 +72,11 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
                 {on && (
                   <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#d9d0c8] text-[#1e1813] flex items-center justify-center">
                     <Check className="w-4 h-4" />
+                  </span>
+                )}
+                {p.photo_metadata?.chapter_cover && (
+                  <span className="absolute top-1.5 right-1.5 px-2 h-5 rounded-full bg-white/90 text-[#1e1813] text-[0.65rem] inline-flex items-center gap-1">
+                    <BookImage className="w-3 h-3" /> {p.category} cover
                   </span>
                 )}
                 {isCover && (
@@ -134,7 +139,16 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
                   onClick={async () => { await onSetCover(single.file_path); clear(); }}
                   className="album-focus h-10 px-3 rounded-full bg-white/10 text-sm inline-flex items-center gap-1.5"
                 >
-                  <Star className="w-4 h-4" /> Make cover
+                  <Star className="w-4 h-4" /> Album cover
+                </button>
+              )}
+              {single?.category && onSetChapterCover && (
+                <button
+                  disabled={busy}
+                  onClick={async () => { await onSetChapterCover(single); clear(); }}
+                  className="album-focus h-10 px-3 rounded-full bg-white/10 text-sm inline-flex items-center gap-1.5"
+                >
+                  <BookImage className="w-4 h-4" /> {single.category} cover
                 </button>
               )}
               <button

@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { useReveal } from '../../lib/reveal';
 
-// Pick the photo that best represents a chapter: the first portrait-ish
-// frame, since cards are tall. Falls back to the first photo.
+// The studio's chosen chapter cover; otherwise the first portrait-ish
+// frame, since cards are tall; otherwise the first photo.
 function coverOf(chapter) {
+  const chosen = chapter.photos.find((p) => p.photo_metadata?.chapter_cover);
+  if (chosen) return chosen;
   const tall = chapter.photos.find((p) => {
     const s = p.photo_metadata?.stored_size;
     return s?.width && s?.height && s.height >= s.width;
