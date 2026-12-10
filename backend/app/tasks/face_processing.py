@@ -36,6 +36,31 @@ def _sized_copy_url(url: str):
     return f"{parts.scheme}://{parts.netloc}/_sized/2048{parts.path}.webp"
 
 
+async def _has_unscanned(event_id: int, model: str) -> bool:
+    """True if the event has photos not yet scanned with this model."""
+    async with async_session_maker() as db:
+        result = await db.execute(
+            select(Photo)
+            .where(Photo.event_id == event_id)
+            .outerjoin(
+                FaceEmbedding,
+                (FaceEmbedding.photo_id == Photo.photo_id) & (FaceEmbedding.model_name == model),
+            )
+            .group_by(Photo.photo_id)
+            .having(func.count(FaceEmbedding.embedding_id) == 0)
+        )
+        return any((p.photo_metadata or {}).get("faces_scanned") != model for p in result.scalars().all())
+
+
+# event_id -> job_id of the scan currently running for that event
+_active_scans: dict = {}
+
+
+def active_scan(event_id: int):
+    """Job id of a face scan already running for this event, if any."""
+    return _active_scans.get(event_id)
+
+
 async def process_faces_background(job_id: str, event_id: int) -> None:
     """
     Background task to process faces for all photos in an event.
@@ -49,6 +74,7 @@ async def process_faces_background(job_id: str, event_id: int) -> None:
     """
     logger.info(f"Starting background face processing for event {event_id}")
     job_store.update(job_id, status="started")
+    _active_scans[event_id] = job_id
 
     try:
         active_model = get_settings().INSIGHTFACE_MODEL
@@ -72,7 +98,12 @@ async def process_faces_background(job_id: str, event_id: int) -> None:
                 .having(func.count(FaceEmbedding.embedding_id) == 0)
                 .order_by(Photo.uploaded_at)
             )
-            photos_to_process = result.scalars().all()
+            # Photos scanned before and found to have no faces (decor, details)
+            # are marked in their metadata, so later scans don't redo them
+            photos_to_process = [
+                p for p in result.scalars().all()
+                if (p.photo_metadata or {}).get("faces_scanned") != active_model
+            ]
 
             if not photos_to_process:
                 logger.info(f"No photos to process for event {event_id}")
@@ -182,9 +213,16 @@ async def process_faces_background(job_id: str, event_id: int) -> None:
                         skipped_count += 1
                         logger.info(f"No faces in photo {photo.photo_id}")
 
+                    photo.photo_metadata = {**(photo.photo_metadata or {}), "faces_scanned": face_service.model_name}
+
                 except Exception as e:
                     logger.error(f"Error processing photo {photo.photo_id}: {str(e)}", exc_info=True)
                     skipped_count += 1
+
+                # Save as we go: Find me works on scanned photos right away,
+                # and a restart only loses the last few photos
+                if (idx + 1) % 25 == 0:
+                    await db.commit()
 
             await db.commit()
 
@@ -220,3 +258,17 @@ async def process_faces_background(job_id: str, event_id: int) -> None:
     except Exception as e:
         logger.error(f"Face processing failed for event {event_id}: {str(e)}", exc_info=True)
         job_store.update(job_id, status="failure", error=str(e))
+    finally:
+        if _active_scans.get(event_id) == job_id:
+            _active_scans.pop(event_id, None)
+
+    # Photos uploaded while this scan ran: scan them in a follow-up job
+    try:
+        if (job_store.get(job_id) or {}).get("status") == "success" and await _has_unscanned(event_id, active_model):
+            from uuid import uuid4
+            follow_up = str(uuid4())
+            job_store.create(follow_up)
+            logger.info(f"New photos arrived during the scan of event {event_id}; follow-up job {follow_up}")
+            asyncio.create_task(process_faces_background(follow_up, event_id))
+    except Exception as e:
+        logger.warning(f"Could not check for photos added during the scan: {e}")

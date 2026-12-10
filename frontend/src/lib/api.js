@@ -50,6 +50,7 @@ export const eventsAPI = {
   purgeAll: () => api.post('/api/events/purge-all-data'),
   update: (id, data) => api.patch(`/api/events/${id}`, data),
   photos: (id) => api.get(`/api/events/${id}/photos`),
+  processFaces: (id) => api.post(`/api/events/${id}/process-faces`),
   renameCategory: (id, fromName, toName) =>
     api.post(`/api/events/${id}/categories/rename`, { from_name: fromName, to_name: toName }),
 };

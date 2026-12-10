@@ -520,6 +520,18 @@ async def process_event_faces(
     photo_repo = PhotoRepository(db)
     await photo_repo.verify_event_exists(event_id)
 
+    # A scan already running for this event will pick up new photos only if
+    # started after them, but two scans at once would index photos twice -
+    # so report the running one instead of starting another.
+    from app.tasks.face_processing import active_scan
+    running = active_scan(event_id)
+    if running and (job_store.get(running) or {}).get("status") in ("pending", "started", "processing"):
+        return {
+            "success": True,
+            "message": "A face scan is already running for this event",
+            "data": {"job_id": running, "event_id": event_id, "already_running": True},
+        }
+
     # Queue the background task
     job_id = str(uuid4())
     job_store.create(job_id)

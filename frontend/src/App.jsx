@@ -532,6 +532,16 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     loadFolders();
   }, [loadFolders]);
 
+  // This view stays mounted across pages, so follow event / chapter changes
+  // made elsewhere (e.g. "Upload" on the Events page) - but never mid-upload.
+  useEffect(() => {
+    if (isUploading) return;
+    const chapters = chaptersFor(activeEvent);
+    setCategory((current) =>
+      chapters.includes(initialCategory) ? initialCategory : chapters.includes(current) ? current : chapters[0]
+    );
+  }, [eventId, initialCategory]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleFilesChosen = (files) => {
     if (!files || files.length === 0) return;
     // Filter only image files
@@ -549,65 +559,92 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     }
   };
 
-  // High-performance 5x concurrent uploader
+  // Warn before the tab is closed mid-upload (switching console pages is fine:
+  // this view stays mounted, so the upload keeps running).
+  useEffect(() => {
+    if (!isUploading) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isUploading]);
+
+  // Uploads 5 photos at a time. Faces are scanned afterwards in one background
+  // job, so each upload is only a compress-and-store. Photos already in this
+  // chapter (same file name) are skipped, so re-choosing a folder resumes it.
   const handleStartUpload = async () => {
     if (selectedFiles.length === 0 || !activeEvent) return;
     setIsUploading(true);
     setUploadProgress(1);
+    setCurrentFileName('Checking which photos are already uploaded...');
 
-    const total = selectedFiles.length;
+    let already = new Set();
+    try {
+      const res = await eventsAPI.photos(eventId);
+      for (const p of res.data?.data?.photos || []) {
+        const m = p.photo_metadata || {};
+        if ((m.category || '') === category && m.original_filename) already.add(m.original_filename);
+      }
+    } catch (err) {
+      console.debug('Could not load existing photos; uploading all', err);
+    }
+
+    const files = selectedFiles.filter((f) => !already.has(f.name));
+    const skipped = selectedFiles.length - files.length;
+    const total = files.length;
     let completed = 0;
+    let failed = 0;
     const uploadedPhotoObjects = [];
-    const concurrency = Math.min(5, total);
-
     let currentIndex = 0;
 
     const worker = async () => {
       while (currentIndex < total) {
         const i = currentIndex++;
-        const file = selectedFiles[i];
+        const file = files[i];
         setCurrentFileName(file.name);
-
-        try {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('event_id', eventId);
-          formData.append('category', category);
-
-          const res = await photosAPI.upload(formData);
-          const data = res.data?.data;
-          uploadedPhotoObjects.push({
-            id: data?.photo_id || (Date.now() + i),
-            eventId: eventId,
-            category,
-            url: data?.file_path ? mediaUrl(data.file_path) : URL.createObjectURL(file),
-            name: file.name,
-          });
-        } catch (err) {
-          console.warn('Upload error for file ' + file.name + ':', err);
-          uploadedPhotoObjects.push({
-            id: Date.now() + i,
-            eventId: eventId,
-            category,
-            url: URL.createObjectURL(file),
-            name: file.name,
-          });
+        let ok = false;
+        for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+          try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('event_id', eventId);
+            formData.append('category', category);
+            formData.append('skip_face_detection', 'true');
+            const res = await photosAPI.upload(formData);
+            const data = res.data?.data;
+            uploadedPhotoObjects.push({
+              id: data?.photo_id || (Date.now() + i),
+              eventId,
+              category,
+              url: data?.file_path ? mediaUrl(data.file_path) : URL.createObjectURL(file),
+              name: file.name,
+            });
+            ok = true;
+          } catch (err) {
+            if (attempt === 2) console.warn('Upload failed for ' + file.name, err);
+            else await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          }
         }
-
+        if (!ok) failed++;
         completed++;
-        setUploadProgress(Math.round((completed / total) * 100));
+        setUploadProgress(Math.max(1, Math.round((completed / total) * 100)));
       }
     };
 
-    const pool = Array.from({ length: concurrency }, () => worker());
-    await Promise.all(pool);
+    await Promise.all(Array.from({ length: Math.min(5, total) }, () => worker()));
 
     setIsUploading(false);
-    onUploadComplete(uploadedPhotoObjects, category);
-    onShowToast(`Uploaded and indexed ${selectedFiles.length} photos under ${category} with AWS Rekognition.`);
     setSelectedFiles([]);
     setCurrentFileName('');
     loadFolders();
+    if (uploadedPhotoObjects.length) {
+      onUploadComplete(uploadedPhotoObjects, category);
+      // One background job scans faces for everything new, for Find me
+      eventsAPI.processFaces(eventId).catch((err) => console.debug('Face scan not started', err));
+    }
+    const parts = [`${uploadedPhotoObjects.length} photo${uploadedPhotoObjects.length === 1 ? '' : 's'} added to ${category}`];
+    if (skipped) parts.push(`${skipped} already there`);
+    if (failed) parts.push(`${failed} failed - choose the same files again to retry`);
+    onShowToast(parts.join(', ') + '. Faces are being scanned in the background for Find me.');
   };
 
   // Category counts lookup
@@ -704,7 +741,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681]">2. Dump Photos or Full Folders</p>
                 <p className="text-xs text-[#8d8985]">
-                  Uploading to destination folder: <b className="text-[#4a3b32]">{category}</b> · Powered by AWS Rekognition face indexing
+                  Uploading to chapter: <b className="text-[#4a3b32]">{category}</b>. Faces are scanned afterwards for Find me.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -764,7 +801,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                   Drag and drop your ceremony folder here, or click to browse
                 </h3>
                 <p className="mt-1 text-xs text-[#8d8985] max-w-md mx-auto">
-                  Supports bulk folders (e.g. 500 – 5,000 raw images). Automatically converted to high-precision JPEG for AWS Rekognition facial indexing.
+                  Whole folders of up to 5,000 photos. Photos already in this chapter are skipped, so you can choose a folder again to resume.
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-3">
                   <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#605952] border border-[#dbd7d3]">
@@ -803,7 +840,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       className="primary-button !py-2 !px-4 text-xs font-bold flex items-center gap-2 shadow-md shadow-stone-900/10"
                     >
                       <Sparkles size={14} className={isUploading ? 'animate-spin' : ''} />
-                      {isUploading ? 'Uploading & Indexing with AWS...' : `Dump ${selectedFiles.length} photos into ${category}`}
+                      {isUploading ? 'Uploading...' : `Upload ${selectedFiles.length} photos to ${category}`}
                     </button>
                   </div>
                 </div>
@@ -821,7 +858,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       />
                     </div>
                     <p className="mt-2 text-right text-[11px] text-[#817b75]">
-                      Concurrent AWS facial matching running in background. High-confidence matches (≥85%) will be delivered instantly to registered guests.
+                      You can switch to other pages while this runs. Keep this browser tab open until it finishes.
                     </p>
                   </div>
                 )}
@@ -1962,14 +1999,15 @@ export default function App() {
           )}
 
 
-          {page === 'Uploads' && (
+          {/* Always mounted so an upload keeps running on other pages */}
+          <div hidden={page !== 'Uploads'}>
             <UploadsView
               activeEvent={activeEvent}
               onUploadComplete={handleUploadComplete}
               onShowToast={showToast}
               initialCategory={uploadCategory}
             />
-          )}
+          </div>
 
 
         </main>
