@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, ImageOff } from 'lucide-react';
+import { ChevronLeft, Heart, ImageOff } from 'lucide-react';
 
 import AlbumCover, { StudioMedallion } from '../components/album/AlbumCover';
 import AlbumBar from '../components/album/AlbumBar';
@@ -14,7 +14,7 @@ import StudioFooter from '../components/album/StudioFooter';
 import { galleryAPI, photosAPI } from '../lib/api';
 import { getGallerySession, saveGallerySession, clearGallerySession } from '../lib/gallerySession';
 import { loadFavorites, saveFavorites } from '../lib/favorites';
-import { buildChapters } from '../lib/album';
+import { buildChapters, findSection, topOf } from '../lib/album';
 import { albumDownloadUrl, downloadPhoto, startDownload } from '../lib/download';
 import { STUDIO } from '../config/studio';
 import { useReveal } from '../lib/reveal';
@@ -87,7 +87,9 @@ export default function AlbumPage({ slug }) {
   const albumOrder = useMemo(() => chapters.flatMap((c) => c.photos), [chapters]);
   const byId = useMemo(() => new Map(photos.map((p) => [p.photo_id, p])), [photos]);
   const favPhotos = useMemo(() => photos.filter((p) => favorites.has(p.photo_id)), [photos, favorites]);
-  const currentChapter = chapters.length > 1 ? chapters.find((c) => c.name === active) : null;
+  const section = findSection(chapters, active);
+  // What 'Download this chapter' means right now: a sub-chapter or a whole chapter
+  const currentChapter = section?.sub || (chapters.length > 1 ? section?.chapter : null) || null;
 
   const flash = (msg) => {
     setToast(msg);
@@ -230,9 +232,30 @@ export default function AlbumPage({ slug }) {
     ) : (
       <Empty icon={ImageOff} title="Photos are on their way" text={`${STUDIO.name} is still editing. You can come back to this same link.`} />
     );
-  } else {
-    const ch = chapters.find((c) => c.name === active);
-    body = ch ? (
+  } else if (section?.sub) {
+    const { chapter: ch, sub } = section;
+    body = (
+      <>
+        <div className="mx-auto max-w-[100rem] px-4 md:px-6 mb-2">
+          <button
+            onClick={() => select(ch.name)}
+            className="album-focus -ml-1 inline-flex items-center gap-1 text-sm text-album/60 hover:text-kumkum"
+          >
+            <ChevronLeft className="w-4 h-4" /> {ch.name}
+          </button>
+        </div>
+        <ChapterHeading
+          title={sub.label}
+          count={sub.photos.length}
+          large
+          action={{ label: 'Download', onClick: () => runDownload('chapter') }}
+        />
+        <Frame><PhotoGrid photos={sub.photos} onOpen={open(sub.photos)} priority {...gridProps} /></Frame>
+      </>
+    );
+  } else if (section) {
+    const ch = section.chapter;
+    body = (
       <>
         <ChapterHeading
           title={ch.name}
@@ -241,9 +264,28 @@ export default function AlbumPage({ slug }) {
           large
           action={{ label: 'Download chapter', onClick: () => runDownload('chapter') }}
         />
-        <Frame><PhotoGrid photos={ch.photos} onOpen={open(ch.photos)} priority {...gridProps} /></Frame>
+        {ch.subs.length === 0 ? (
+          <Frame><PhotoGrid photos={ch.photos} onOpen={open(ch.photos)} priority {...gridProps} /></Frame>
+        ) : (
+          <>
+            <ChapterCards chapters={ch.subs} onOpen={select} title="In this chapter" sectionId="sub-chapters" min={1} />
+            <div className="mt-8 space-y-12 md:space-y-16">
+              {ch.own.length > 0 && (
+                <Frame><PhotoGrid photos={ch.own} onOpen={open(ch.own)} priority {...gridProps} /></Frame>
+              )}
+              {ch.subs.map((s, i) => (
+                <section key={s.name}>
+                  <ChapterHeading title={s.label} count={s.photos.length} action={{ label: 'Open', onClick: () => select(s.name) }} />
+                  <Frame><PhotoGrid photos={s.photos} onOpen={open(s.photos)} priority={!ch.own.length && i === 0} {...gridProps} /></Frame>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
       </>
-    ) : null;
+    );
+  } else {
+    body = null;
   }
 
   return (
@@ -254,7 +296,7 @@ export default function AlbumPage({ slug }) {
       <AlbumBar
         album={album}
         tabs={tabs}
-        active={active}
+        active={topOf(active)}
         onSelect={select}
         faceMatch={faceMatch}
         onClearFace={() => setFaceMatch(null)}

@@ -49,6 +49,9 @@ class CategoryRename(BaseModel):
     to_name: Optional[str] = Field(None, max_length=100)
 
 
+SUB_SEP = " / "  # "Chapter / Sub-chapter"
+
+
 def clean_categories(names: Optional[List[str]]) -> List[str]:
     """Trim, drop blanks and case-insensitive duplicates, keep order."""
     seen, out = set(), []
@@ -362,22 +365,34 @@ async def rename_category(
     src = body.from_name.strip()
     dst = (body.to_name or '').strip() or None
 
+    # A chapter's sub-chapters ("Muhurtham / Rituals") follow it: renaming
+    # the chapter renames them, removing it removes them too.
+    sub_prefix = src + SUB_SEP
+
+    def remap(name):
+        if name == src:
+            return dst, True
+        if name.startswith(sub_prefix):
+            return (dst + SUB_SEP + name[len(sub_prefix):]) if dst else None, True
+        return name, False
+
     photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == event_id))).scalars().all()
     moved = 0
     for p in photos:
         meta = dict(p.photo_metadata or {})
-        if (meta.get("category") or '') == src:
-            meta["category"] = dst
+        new, hit = remap(meta.get("category") or '')
+        if hit:
+            meta["category"] = new
             p.photo_metadata = meta  # reassign so SQLAlchemy sees the JSON change
             moved += 1
 
-    cats = list(event.categories or [])
-    if dst:
-        cats = [dst if c == src else c for c in cats]
-        if dst not in cats:
-            cats.append(dst)
-    else:
-        cats = [c for c in cats if c != src]
+    cats = []
+    for c in list(event.categories or []):
+        new, _ = remap(c)
+        if new:
+            cats.append(new)
+    if dst and dst not in cats:
+        cats.append(dst)
     event.categories = clean_categories(cats)
 
     await db.commit()

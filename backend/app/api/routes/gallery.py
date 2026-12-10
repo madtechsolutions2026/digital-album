@@ -254,18 +254,29 @@ async def download_album(
     groups: dict = {}
     for photo_id, file_path, meta in rows:
         cat = (meta or {}).get("category") or "Photos"
-        if chapter and cat != chapter:
+        # A chapter includes its sub-chapters ("Muhurtham / Rituals")
+        if chapter and cat != chapter and not cat.startswith(chapter + " / "):
             continue
         groups.setdefault(cat, []).append((photo_id, file_path))
     if not groups:
         raise ValidationError("There are no photos to download here yet.")
 
     names = [c for c in order if c in groups] + [c for c in groups if c not in order]
+    # Sub-chapters ("Muhurtham / Rituals") become folders inside their chapter's
+    # folder and share its number; chapters keep the album's order.
+    tops = []
+    for c in names:
+        t = c.split(" / ")[0]
+        if t not in tops:
+            tops.append(t)
+    names.sort(key=lambda c: (tops.index(c.split(" / ")[0]), c != c.split(" / ")[0]))
     album = _safe_name(event.name)
     single_folder = len(names) == 1
     entries = []
-    for n, cat in enumerate(names, start=1):
-        folder = "" if single_folder else f"{n:02d} {_safe_name(cat, 'Photos')}/"
+    for cat in names:
+        top, _, sub = cat.partition(" / ")
+        n = tops.index(top) + 1
+        folder = "" if single_folder else f"{n:02d} {_safe_name(top, 'Photos')}/" + (f"{_safe_name(sub, 'Photos')}/" if sub else "")
         for i, (photo_id, file_path) in enumerate(groups[cat], start=1):
             ext = (file_path.split("?")[0].rsplit(".", 1)[-1] or "jpg").lower()[:5]
             entries.append((f"{album}/{folder}{album} {n:02d}-{i:04d}.{ext}", file_path))
@@ -295,7 +306,7 @@ async def download_album(
 
     label = album
     if chapter:
-        label = f"{album} - {_safe_name(chapter)}"
+        label = f"{album} - {_safe_name(chapter.replace(' / ', ' - '))}"
     elif wanted:
         label = f"{album} - {len(entries)} Favourites"
 

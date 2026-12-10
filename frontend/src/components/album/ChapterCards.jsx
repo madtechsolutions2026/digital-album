@@ -5,7 +5,8 @@ import { useReveal } from '../../lib/reveal';
 // The studio's chosen chapter cover; otherwise the first portrait-ish
 // frame, since cards are tall; otherwise the first photo.
 function coverOf(chapter) {
-  const chosen = chapter.photos.find((p) => p.photo_metadata?.chapter_cover);
+  const flagged = chapter.photos.filter((p) => p.photo_metadata?.chapter_cover);
+  const chosen = flagged.find((p) => p.photo_metadata?.category === chapter.name) || flagged[0];
   if (chosen) return chosen;
   const tall = chapter.photos.find((p) => {
     const s = p.photo_metadata?.stored_size;
@@ -15,14 +16,14 @@ function coverOf(chapter) {
 }
 
 // The album's table of contents: one cover card per chapter.
-export default function ChapterCards({ chapters, onOpen }) {
+export default function ChapterCards({ chapters, onOpen, title = 'Chapters', sectionId = 'chapters', min = 2 }) {
   const heading = useReveal();
-  if (chapters.length < 2) return null;
+  if (chapters.length < min) return null;
 
   return (
-    <section id="chapters" className="mx-auto max-w-6xl px-4 md:px-6 pt-10 pb-4 scroll-mt-28">
+    <section id={sectionId} className="mx-auto max-w-6xl px-4 md:px-6 pt-10 pb-4 scroll-mt-28">
       <div ref={heading} className="reveal flex items-baseline justify-between px-1">
-        <h2 className="font-bodoni text-[1.9rem] md:text-[2.4rem] leading-none">Chapters</h2>
+        <h2 className="font-bodoni text-[1.9rem] md:text-[2.4rem] leading-none">{title}</h2>
         <p className="text-sm text-album/55">{chapters.length} chapters</p>
       </div>
 
@@ -62,7 +63,7 @@ function ChapterCard({ chapter, n, onOpen }) {
       <span className="photo-caption absolute left-3 right-3 bottom-3 md:left-4 md:right-4 md:bottom-4 text-white">
         <span className="block font-bodoni text-[1.2rem] md:text-[1.5rem] leading-[1.1] line-clamp-2">
           <span className="text-marigold mr-1.5">{String(n).padStart(2, '0')}</span>
-          {chapter.name}
+          {chapter.label || chapter.name}
         </span>
         <span className="block text-[0.75rem] text-white/85 mt-1">{chapter.photos.length} photos</span>
       </span>
