@@ -150,7 +150,7 @@ export default function AlbumPage({ slug }) {
     setSearching(true);
     setFaceError('');
     const fd = new FormData();
-    fd.append('selfie', file);
+    fd.append('selfie', await shrinkForSearch(file));
     try {
       const res = await photosAPI.searchByFace(fd, album.event_id);
       const ids = (res.data.data.matches || []).map((m) => m.photo_id);
@@ -344,6 +344,26 @@ function Empty({ icon: Icon = ImageOff, title, text }) {
       <p className="text-sm text-album/60 mt-2">{text}</p>
     </div>
   );
+}
+
+// Phone photos can be 10-30 MB (over the server's 10 MB limit) and slow to
+// send. Face matching needs far less: resize to 1600px JPEG on the device,
+// keeping the camera's rotation. Falls back to the original if the browser
+// can't decode it (e.g. some HEIC files).
+async function shrinkForSearch(file, max = 1600) {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    return blob ? new File([blob], 'selfie.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;
+  }
 }
 
 function Frame({ children }) {
