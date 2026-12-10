@@ -552,6 +552,61 @@ async def process_event_faces(
 
 
 @router.get(
+    "/{event_id}/face-status",
+    status_code=status.HTTP_200_OK,
+    summary="How far Find me face indexing has got for an event",
+)
+async def get_face_status(event_id: int, db: AsyncSession = Depends(get_db)):
+    """Counts for the console: photos, photos with faces, faces saved, photos
+    still waiting for a scan, and the running scan's progress if there is one."""
+    from app.config import get_settings
+    from app.models.photo import Photo
+    from app.services.job_store import job_store
+    from app.tasks.face_processing import active_scan
+
+    model = get_settings().INSIGHTFACE_MODEL
+    exists = await db.execute(select(Event.event_id).where(Event.event_id == event_id))
+    if exists.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    face_counts = dict(
+        (
+            await db.execute(
+                select(FaceEmbedding.photo_id, func.count(FaceEmbedding.embedding_id))
+                .join(Photo, Photo.photo_id == FaceEmbedding.photo_id)
+                .where(Photo.event_id == event_id, FaceEmbedding.model_name == model)
+                .group_by(FaceEmbedding.photo_id)
+            )
+        ).all()
+    )
+    rows = (
+        await db.execute(select(Photo.photo_id, Photo.photo_metadata).where(Photo.event_id == event_id))
+    ).all()
+    waiting = sum(
+        1 for pid, meta in rows
+        if pid not in face_counts and (meta or {}).get("faces_scanned") != model
+    )
+
+    scan = None
+    job_id = active_scan(event_id)
+    job = job_store.get(job_id) if job_id else None
+    if job and job.get("status") in ("pending", "started", "processing"):
+        scan = {"job_id": job_id, "status": job.get("status"), "progress": job.get("progress")}
+
+    return {
+        "success": True,
+        "data": {
+            "event_id": event_id,
+            "total_photos": len(rows),
+            "photos_with_faces": len(face_counts),
+            "faces_saved": sum(face_counts.values()),
+            "photos_waiting": waiting,
+            "scan": scan,
+        },
+    }
+
+
+@router.get(
     "/{event_id}/folders",
     status_code=status.HTTP_200_OK,
     summary="Get ceremony folders breakdown for an event",

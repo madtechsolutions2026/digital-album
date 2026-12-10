@@ -4,6 +4,7 @@ import ShareCard from './ShareCard';
 import ChapterManager from './ChapterManager';
 import PhotoManager from './PhotoManager';
 import CoverEditor from './CoverEditor';
+import FaceScanCard from './FaceScanCard';
 import { eventsAPI, adminPhotosAPI } from '../../lib/api';
 
 // Studio-side control of the client album at /e/<share_slug>:
@@ -174,6 +175,8 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
               )}
             </section>
           </div>
+
+          <FaceScanCard eventId={eventId} shareSlug={event.share_slug} onShowToast={onShowToast} />
 
           <PhotoManager
             photos={photos}
