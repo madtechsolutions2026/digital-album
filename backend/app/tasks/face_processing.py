@@ -27,6 +27,15 @@ from sqlalchemy import select, func
 logger = logging.getLogger(__name__)
 
 
+def _sized_copy_url(url: str):
+    """'https://pub-x.r2.dev/a/b.jpg' -> 'https://pub-x.r2.dev/_sized/2048/a/b.jpg.webp' (R2 only)."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if not parts.netloc.endswith(".r2.dev") or parts.path.startswith("/_sized/"):
+        return None
+    return f"{parts.scheme}://{parts.netloc}/_sized/2048{parts.path}.webp"
+
+
 async def process_faces_background(job_id: str, event_id: int) -> None:
     """
     Background task to process faces for all photos in an event.
@@ -126,10 +135,19 @@ async def process_faces_background(job_id: str, event_id: int) -> None:
                 try:
                     # Download image from R2 or local storage
                     if photo.file_path.startswith('http'):
-                        async with httpx.AsyncClient(timeout=30.0) as client:
-                            response = await client.get(photo.file_path)
-                            response.raise_for_status()
-                            image_bytes = response.content
+                        async with httpx.AsyncClient(timeout=60.0) as client:
+                            image_bytes = None
+                            # Prefer the 2048px web copy (made for the album) -
+                            # faces are found just as well, at ~5% of the download
+                            sized = _sized_copy_url(photo.file_path)
+                            if sized:
+                                response = await client.get(sized)
+                                if response.status_code == 200:
+                                    image_bytes = response.content
+                            if image_bytes is None:
+                                response = await client.get(photo.file_path)
+                                response.raise_for_status()
+                                image_bytes = response.content
                     else:
                         file_storage = FileStorageService()
                         full_path = file_storage.get_full_path(photo.file_path)
