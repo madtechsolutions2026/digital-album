@@ -44,12 +44,22 @@ const knownAspect = (p) => {
   return s?.width && s?.height ? s.width / s.height : null;
 };
 
+// A studio cover can carry a focus point: '...photo.jpg#focus=58,40' means
+// "use this photo on every screen, centred 58% across and 40% down". Phones
+// crop a wide photo to a narrow strip, so the focus keeps the couple in view.
+function parseCover(url) {
+  if (!url) return { url: null, focus: null };
+  const m = url.match(/#focus=(\d{1,3}),(\d{1,3})$/);
+  return m ? { url: url.slice(0, m.index), focus: `${m[1]}% ${m[2]}%` } : { url, focus: null };
+}
+
 const MAX_PROBES = 6; // measured in parallel, only when no photo size is known
 
 // The cover always fills the screen edge to edge. It uses the studio's chosen
 // cover when that photo has the screen's orientation; otherwise the photo
 // whose shape is closest to the screen, so as little as possible is cropped.
-function useCoverChoice(coverUrl, photos, ready) {
+function useCoverChoice(rawCover, photos, ready) {
+  const { url: coverUrl, focus } = parseCover(rawCover);
   const [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight));
   const [src, setSrc] = useState(null);
 
@@ -74,8 +84,9 @@ function useCoverChoice(coverUrl, photos, ready) {
       photos.forEach((p) => add(p.file_path, knownAspect(p)));
       if (!candidates.length) return;
 
-      // 1. The studio's cover, if it suits this screen
+      // 1. The studio's cover: always, if it has a focus point; otherwise if it suits this screen
       const cover = coverUrl ? candidates[0] : null;
+      if (cover && focus) { setSrc(cover.src); return; }
       if (cover) {
         const aspect = cover.aspect || (await probeAspect(cover.src, 2500));
         if (cancelled) return;
@@ -105,9 +116,9 @@ function useCoverChoice(coverUrl, photos, ready) {
       setSrc((best || candidates.find((c) => c.src !== coverUrl) || candidates[0]).src);
     })();
     return () => { cancelled = true; };
-  }, [coverUrl, photos, ready, bucket]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [coverUrl, focus, photos, ready, bucket]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return src;
+  return { src, position: focus && src === coverUrl ? focus : '50% 30%' };
 }
 
 export function StudioMedallion({ size = 'lg', className = '' }) {
@@ -126,7 +137,7 @@ export default function AlbumCover({ album, photos = [], photosReady = false, on
   const hero = useRef(null);
   const [loaded, setLoaded] = useState(false);
   const { names, occasion } = parseTitle(album.name);
-  const src = useCoverChoice(album.cover_photo, photos, photosReady);
+  const { src, position } = useCoverChoice(album.cover_photo, photos, photosReady);
 
   // Parallax while scrolling past the cover: the photo moves slower than the
   // page and the title eases away.
@@ -153,7 +164,8 @@ export default function AlbumCover({ album, photos = [], photosReady = false, on
             alt=""
             fetchpriority="high"
             onLoad={() => setLoaded(true)}
-            className={`cover-drift absolute inset-0 w-full h-full object-cover object-[50%_30%] transition-opacity duration-1000 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+            style={{ objectPosition: position }}
+            className={`cover-drift absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           />
         )}
       </motion.div>
