@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { useReveal } from '../../lib/reveal';
 
 // Pick the photo that best represents a chapter: the first portrait-ish
@@ -46,7 +47,8 @@ function ChapterCard({ chapter, n, onOpen }) {
     >
       {cover && (
         <img
-          src={cover.file_path}
+          src={sized(cover.file_path, 640)}
+          onError={fallbackTo(cover.file_path)}
           alt=""
           loading="lazy"
           decoding="async"

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { Phone, MessageCircle, Instagram, Mail, Globe } from 'lucide-react';
 import { STUDIO } from '../../config/studio';
 import { StudioMedallion } from './AlbumCover';
@@ -28,7 +29,8 @@ export default function StudioFooter({ album }) {
         {album?.cover_photo && (
           <div ref={photoRef} className="reveal mx-auto w-fit">
             <img
-              src={album.cover_photo}
+              src={sized(album.cover_photo, 2048)}
+              onError={fallbackTo(album.cover_photo)}
               alt=""
               loading="lazy"
               onLoad={() => setLoaded(true)}

@@ -14,6 +14,12 @@ export const STUDIO = {
   website: 'https://www.shootatsightweddings.com',
   contactPage: 'https://www.shootatsightweddings.com/contact',
 
+  // Custom domain connected to the R2 bucket (Cloudflare > R2 > bucket > Settings >
+  // Custom Domains), e.g. 'https://photos.shootatsightweddings.com'. When set, photos
+  // load from it instead of the rate-limited pub-....r2.dev address - much faster,
+  // and cached by Cloudflare. Leave '' to keep using r2.dev.
+  mediaDomain: '',
+
   // Studio photos (from the website) used as backgrounds in the studio console
   backdrops: {
     landscape: [

@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, Heart, Download, Share2, Check } from 'lucide-react';
 import { downloadPhoto } from '../../lib/download';
@@ -38,7 +39,7 @@ export default function Lightbox({ photos, index, onIndex, onClose, favorites, o
   // Warm the cache for the neighbours so swiping feels instant
   useEffect(() => {
     [photos[index - 1], photos[index + 1]].forEach((p) => {
-      if (p) new Image().src = p.file_path;
+      if (p) new Image().src = sized(p.file_path, 2048);
     });
   }, [index, photos]);
 
@@ -86,7 +87,8 @@ export default function Lightbox({ photos, index, onIndex, onClose, favorites, o
         <AnimatePresence initial={false} custom={dir} mode="popLayout">
           <motion.img
             key={photo.photo_id}
-            src={photo.file_path}
+            src={sized(photo.file_path, 2048)}
+            onError={fallbackTo(photo.file_path)}
             alt=""
             custom={dir}
             draggable={false}

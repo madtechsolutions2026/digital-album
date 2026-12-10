@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { Check, Trash2, Star, FolderInput, X } from 'lucide-react';
 import { UNCATEGORIZED } from '../../lib/album';
 
@@ -67,7 +68,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
                 aria-pressed={on}
                 className={`album-focus relative aspect-square overflow-hidden rounded-lg bg-[#f0edea] ${on ? 'ring-[3px] ring-[#887a6c]' : ''}`}
               >
-                <img src={p.file_path} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform ${on ? 'scale-90 rounded-md' : ''}`} />
+                <img src={sized(p.file_path, 640)} onError={fallbackTo(p.file_path)} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform ${on ? 'scale-90 rounded-md' : ''}`} />
                 {on && (
                   <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#d9d0c8] text-[#1e1813] flex items-center justify-center">
                     <Check className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { BookImage, MapPin, RefreshCw } from 'lucide-react';
 import ShareCard from './ShareCard';
 import ChapterManager from './ChapterManager';
@@ -137,7 +138,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
               <div className="mt-4 flex gap-4">
                 <div className="w-24 h-32 shrink-0 overflow-hidden rounded-t-full rounded-b-xl bg-[#f0edea] ring-1 ring-[#e3e0dc]">
                   {(event.cover_url || photos[0]?.file_path) && (
-                    <img src={event.cover_url || photos[0]?.file_path} alt="" className="h-full w-full object-cover" />
+                    <img src={sized(event.cover_url || photos[0]?.file_path, 640)} onError={fallbackTo(event.cover_url || photos[0]?.file_path)} alt="" className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1 text-sm text-[#7d7874]">

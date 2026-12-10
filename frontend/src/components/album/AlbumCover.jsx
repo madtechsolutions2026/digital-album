@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ScanFace, ChevronDown } from 'lucide-react';
 import { STUDIO } from '../../config/studio';
+import { sized, fallbackTo } from '../../lib/media';
 import { formatAlbumDate } from '../../lib/album';
 
 // "Arun & Pavithra's Wedding" -> { names: ['Arun', 'Pavithra'], occasion: 'Wedding' }
@@ -34,7 +35,7 @@ function probeAspect(src, timeout = 3000) {
     const timer = setTimeout(() => resolve(null), timeout);
     img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth / img.naturalHeight); };
     img.onerror = () => { clearTimeout(timer); resolve(null); };
-    img.src = src;
+    img.src = sized(src, 640);
   });
 }
 
@@ -147,7 +148,8 @@ export default function AlbumCover({ album, photos = [], photosReady = false, on
         {src && (
           <img
             key={src}
-            src={src}
+            src={sized(src, 2048)}
+            onError={fallbackTo(src)}
             alt=""
             fetchpriority="high"
             onLoad={() => setLoaded(true)}

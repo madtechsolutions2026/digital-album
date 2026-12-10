@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { Heart, Download } from 'lucide-react';
 import { aspectOf } from '../../lib/album';
 import { justifyRows, targetRowHeight } from '../../lib/justify';
@@ -122,13 +123,16 @@ const Tile = memo(function Tile({ photo, width, height, slot, eager, fav, onOpen
         aria-label="Open photo"
       >
         <img
-          src={photo.file_path}
+          src={sized(photo.file_path, 640)}
+          srcSet={sizedSet(photo.file_path)}
+          sizes={`${Math.round(width)}px`}
           alt=""
           loading={eager ? 'eager' : 'lazy'}
           fetchpriority={eager ? 'high' : undefined}
           decoding="async"
           draggable={false}
           onLoad={(e) => { setLoaded(true); onMeasure(photo, e.currentTarget); }}
+          onError={fallbackTo(photo.file_path)}
           className={`photo-img w-full h-full object-contain ${loaded ? 'is-loaded' : ''}`}
         />
       </button>
