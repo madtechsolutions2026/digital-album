@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { albumStore } from './lib/albumStore';
 import { eventsAPI, galleryAPI, guestsAPI, photosAPI, mediaUrl } from './lib/api';
 import ClientAlbumView from './components/studio/ClientAlbumView';
+import { resizeImageFile } from './lib/imageResize';
 import ShareCard from './components/studio/ShareCard';
 import { STUDIO } from './config/studio';
 import CreateEventFlow from './components/studio/CreateEventFlow';
@@ -568,8 +569,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     return () => window.removeEventListener('beforeunload', warn);
   }, [isUploading]);
 
-  // Uploads 5 photos at a time. Faces are scanned afterwards in one background
-  // job, so each upload is only a compress-and-store. Photos already in this
+  // Uploads 5 photos at a time, each converted to WebP in the browser first.
+  // Faces are scanned afterwards in one background job, so each upload is only a store. Photos already in this
   // chapter (same file name) are skipped, so re-choosing a folder resumes it.
   const handleStartUpload = async () => {
     if (selectedFiles.length === 0 || !activeEvent) return;
@@ -588,7 +589,9 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
       console.debug('Could not load existing photos; uploading all', err);
     }
 
-    const files = selectedFiles.filter((f) => !already.has(f.name));
+    // Photos are converted to WebP in the browser, so the server knows them as name.webp
+    const asWebp = (name) => name.replace(/\.[^.]+$/, '') + '.webp';
+    const files = selectedFiles.filter((f) => !already.has(f.name) && !already.has(asWebp(f.name)));
     const skipped = selectedFiles.length - files.length;
     const total = files.length;
     let completed = 0;
@@ -602,10 +605,14 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
         const file = files[i];
         setCurrentFileName(file.name);
         let ok = false;
+        // Shrink to a 1920px WebP here (what the server would store anyway),
+        // so about 200 KB goes over the internet instead of a 15 MB original.
+        let upload = file;
+        try { upload = await resizeImageFile(file); } catch { upload = file; }
         for (let attempt = 0; attempt < 3 && !ok; attempt++) {
           try {
             const formData = new FormData();
-            formData.append('file', file);
+            formData.append('file', upload);
             formData.append('event_id', eventId);
             formData.append('category', category);
             formData.append('skip_face_detection', 'true');
