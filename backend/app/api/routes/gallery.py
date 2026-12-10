@@ -276,10 +276,14 @@ async def download_album(
         data = await asyncio.to_thread(_read_photo_bytes, file_path)
         if not data:
             raise ValidationError("This photo couldn't be downloaded right now. Try again in a moment.")
-        fname = arcname.rsplit("/", 1)[-1]
-        ext = fname.rsplit(".", 1)[-1]
+        # Keep the photo's own name (e.g. "Ramya & Lathendra - IMG_3942.jpg"), so each
+        # download is a different file - phones otherwise ask "download again?"
+        from urllib.parse import unquote
+        original = unquote(file_path.split("?")[0].rsplit("/", 1)[-1]) or arcname.rsplit("/", 1)[-1]
+        fname = f"{album} - {original}"
+        ext = fname.rsplit(".", 1)[-1].lower()
         mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(ext, "application/octet-stream")
-        ascii_fname = re.sub(r"[^A-Za-z0-9 ._-]+", "", fname).strip() or f"photo.{ext}"
+        ascii_fname = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._-]+", "", fname)).strip() or f"photo.{ext}"
         return Response(
             content=data,
             media_type=mime,
@@ -293,7 +297,7 @@ async def download_album(
     if chapter:
         label = f"{album} - {_safe_name(chapter)}"
     elif wanted:
-        label = f"{album} - Favourites"
+        label = f"{album} - {len(entries)} Favourites"
 
     q: "queue.Queue" = queue.Queue(maxsize=32)
     cancelled = threading.Event()
