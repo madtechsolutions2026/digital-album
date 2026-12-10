@@ -77,6 +77,8 @@ export const photosAPI = {
   // Instant selfie search inside a client album (uses the album session token)
   searchByFace: (formData, eventId) => {
     formData.append('event_id', eventId);
+    // buffalo_s scores the same person around 0.4-0.6, so 0.6 found nobody
+    if (!formData.has('threshold')) formData.append('threshold', '0.4');
     return api.post('/api/photos/search', formData, {
       headers: { 'Content-Type': 'multipart/form-data', ...galleryAuthHeader() },
     });

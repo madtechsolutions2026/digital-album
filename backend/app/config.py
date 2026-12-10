@@ -149,7 +149,7 @@ class Settings(BaseSettings):
     )
 
     DEFAULT_SIMILARITY_THRESHOLD: float = Field(
-        default=0.60,
+        default=0.40,
         description="Default cosine similarity threshold for face search"
     )
 
