@@ -19,6 +19,9 @@ Usage (from the backend folder):
     py import_shoot_sight.py --faces            # import, then index faces for Find me
     py import_shoot_sight.py --website-only     # only the photos shown on the website
     py import_shoot_sight.py --site "D:\\Projects\\shoot-sight" --slug aishwarya-and-akshay
+
+Any other R2 folder (e.g. a client album copied from Google Drive):
+    py import_shoot_sight.py --folder "ramya and lathendra" --title "Ramya & Lathendra" --date 2026-11-20 --dry-run
 """
 
 import argparse
@@ -31,6 +34,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import quote, unquote, urlparse
+from sqlalchemy.orm import noload
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -66,7 +70,8 @@ def clean_chapter(name):
     """'02 - Haldi' -> 'Haldi', 'bride_getting_ready' -> 'Bride Getting Ready'"""
     n = re.sub(r"^\s*\d+\s*[\.\-_)]*\s*", "", name).replace("_", " ").strip()
     n = re.sub(r"\s+", " ", n)
-    return n.title() if n.islower() else (n or name)
+    # 'haldi' / 'DAY 2 HALDI' -> 'Haldi' / 'Day 2 Haldi'; mixed case is kept as typed
+    return n.title() if (n.islower() or n.isupper()) else (n or name)
 
 
 def chapter_for(rel_path):
@@ -214,11 +219,11 @@ async def save_event(shoot, chapters, photos):
     )
 
     async with async_session_maker() as db:
-        event = (await db.execute(select(Event).where(Event.name == shoot["title"]))).scalars().first()
+        event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.name == shoot["title"]))).scalars().first()
         password = None
         if event is None:
             code = generate_access_code()
-            while (await db.execute(select(Event).where(Event.access_code == code))).scalar_one_or_none():
+            while (await db.execute(select(Event).options(noload(Event.photos)).where(Event.access_code == code))).scalar_one_or_none():
                 code = generate_access_code()
             password = generate_password()
             event = Event(
@@ -269,7 +274,9 @@ async def save_event(shoot, chapters, photos):
             added += 1
 
         await db.commit()
-        await db.refresh(event)
+        # Refresh only plain columns - loading event.photos would also pull face
+        # data, which needs the pgvector extension.
+        await db.refresh(event, attribute_names=["event_id", "name", "share_slug", "access_code"])
         return event, created, password, added
 
 
@@ -294,20 +301,37 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="Show what would be imported, change nothing")
     ap.add_argument("--website-only", action="store_true", help="Only the photos listed on the website (no R2 listing)")
     ap.add_argument("--faces", action="store_true", help="Index faces afterwards so Find me works")
+    ap.add_argument("--folder", help="Import this R2 folder instead of website couples")
+    ap.add_argument("--title", help="Event name for --folder (default: the folder name)")
+    ap.add_argument("--date", help="Event date for --folder, YYYY-MM-DD")
+    ap.add_argument("--venue", default="", help="Venue for --folder")
     ap.add_argument("--album-url", default="http://localhost:3000", help="Base URL for printed album links")
     args = ap.parse_args()
 
-    slugs = args.slug or DEFAULT_SLUGS
     db_path = os.path.join(args.site, "backend", "shoots-db.json")
     env_path = os.path.join(args.site, "backend", ".env")
-    if not os.path.exists(db_path):
-        sys.exit(f"Could not find {db_path}. Pass --site with the shoot-sight project folder.")
-
-    with open(db_path, encoding="utf-8") as f:
-        shoots = {s["slug"]: s for s in json.load(f)}
-    missing = [s for s in slugs if s not in shoots]
-    if missing:
-        sys.exit(f"Not found in shoots-db.json: {', '.join(missing)}. Available: {', '.join(shoots)}")
+    if args.folder:
+        if args.website_only:
+            sys.exit("--folder needs R2 access; drop --website-only.")
+        folder = args.folder.strip().strip("/")
+        shoots = {folder: {
+            "slug": folder,
+            "title": args.title or folder.title(),
+            # Only the folder part of this URL is used, to find the R2 prefix
+            "heroImage": "https://r2.local/" + quote(folder) + "/x.jpg",
+            "eventDate": args.date,
+            "location": args.venue,
+        }}
+        slugs = [folder]
+    else:
+        slugs = args.slug or DEFAULT_SLUGS
+        if not os.path.exists(db_path):
+            sys.exit(f"Could not find {db_path}. Pass --site with the shoot-sight project folder.")
+        with open(db_path, encoding="utf-8") as f:
+            shoots = {s["slug"]: s for s in json.load(f)}
+        missing = [s for s in slugs if s not in shoots]
+        if missing:
+            sys.exit(f"Not found in shoots-db.json: {', '.join(missing)}. Available: {', '.join(shoots)}")
 
     client = env = None
     if not args.website_only:

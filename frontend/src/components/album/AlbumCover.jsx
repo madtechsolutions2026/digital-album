@@ -1,12 +1,100 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ScanFace, ChevronDown } from 'lucide-react';
 import { STUDIO } from '../../config/studio';
 import { formatAlbumDate } from '../../lib/album';
 
-// "Sharanya + Bharath" / "Sharanya & Bharath" -> ['Sharanya', 'Bharath']
-function splitNames(name = '') {
-  const parts = name.split(/\s+(?:&|\+|and|weds)\s+/i).map((s) => s.trim()).filter(Boolean);
-  return parts.length === 2 ? parts : null;
+// "Arun & Pavithra's Wedding" -> { names: ['Arun', 'Pavithra'], occasion: 'Wedding' }
+// "Sharanya + Bharath" -> { names: ['Sharanya', 'Bharath'], occasion: '' }
+function parseTitle(name = '') {
+  let title = name.trim();
+  let occasion = '';
+  const m = title.match(/['’]s\s+(.+)$/);
+  if (m) {
+    occasion = m[1].trim();
+    title = title.slice(0, m.index).trim();
+  }
+  const parts = title.split(/\s+(?:&|\+|and|weds)\s+/i).map((s) => s.trim()).filter(Boolean);
+  return parts.length === 2 ? { names: parts, occasion } : { names: null, occasion: '' };
+}
+
+// Same orientation as the screen (landscape on a laptop, portrait on a phone)?
+function sameOrientation(aspect, screen) {
+  if (!aspect) return false;
+  return screen > 1 ? aspect >= 1 : aspect < 1;
+}
+
+// How much of the photo a full-screen crop loses: 0 = perfect fit.
+const cropCost = (aspect, screen) => Math.abs(Math.log(aspect / screen));
+
+function probeAspect(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth / img.naturalHeight);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+const knownAspect = (p) => {
+  const s = p?.photo_metadata?.stored_size;
+  return s?.width && s?.height ? s.width / s.height : null;
+};
+
+const MAX_PROBES = 16;
+
+// The cover always fills the screen edge to edge. It uses the studio's chosen
+// cover when that photo has the screen's orientation; otherwise the photo
+// whose shape is closest to the screen, so as little as possible is cropped.
+function useCoverChoice(coverUrl, photos, ready) {
+  const [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight));
+  const [src, setSrc] = useState(null);
+
+  useEffect(() => {
+    const onResize = () => setScreen(window.innerWidth / window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const bucket = Math.round(screen * 5); // re-pick on rotation, not on every pixel
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      const seen = new Set();
+      const candidates = [];
+      const add = (url, aspect) => {
+        if (url && !seen.has(url)) { seen.add(url); candidates.push({ src: url, aspect }); }
+      };
+      add(coverUrl, knownAspect(photos.find((p) => p.file_path === coverUrl)));
+      photos.forEach((p) => add(p.file_path, knownAspect(p)));
+      if (!candidates.length) return;
+
+      let probes = 0;
+      let best = null;
+      for (const [i, c] of candidates.entries()) {
+        let aspect = c.aspect;
+        if (!aspect) {
+          if (probes >= MAX_PROBES) continue;
+          probes += 1;
+          aspect = await probeAspect(c.src);
+          if (cancelled) return;
+          if (!aspect) continue;
+        }
+        if (i === 0 && coverUrl && sameOrientation(aspect, screen)) {
+          setSrc(c.src);
+          return;
+        }
+        const cost = cropCost(aspect, screen);
+        if (!best || cost < best.cost - 0.02) best = { src: c.src, cost };
+      }
+      setSrc((best || candidates[0]).src);
+    })();
+    return () => { cancelled = true; };
+  }, [coverUrl, photos, ready, bucket]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return src;
 }
 
 export function StudioMedallion({ size = 'lg', className = '' }) {
@@ -20,86 +108,89 @@ export function StudioMedallion({ size = 'lg', className = '' }) {
   );
 }
 
-export default function AlbumCover({ album, onView, onFindMe }) {
+export default function AlbumCover({ album, photos = [], photosReady = false, onView, onFindMe }) {
   const reduce = useReducedMotion();
-  const names = splitNames(album.name);
+  const hero = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+  const { names, occasion } = parseTitle(album.name);
+  const src = useCoverChoice(album.cover_photo, photos, photosReady);
+
+  // Parallax while scrolling past the cover: the photo moves slower than the
+  // page and the title eases away.
+  const { scrollYProgress } = useScroll({ target: hero, offset: ['start start', 'end start'] });
+  const photoY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, 160]);
+  const textY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, -60]);
+  const fade = useTransform(scrollYProgress, [0, 0.6], reduce ? [1, 1] : [1, 0]);
+
   const ease = [0.16, 1, 0.3, 1];
   const rise = (delay) =>
-    reduce
-      ? {}
-      : { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.9, ease } };
+    reduce ? {} : { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 1, ease } };
 
-  const meta = [formatAlbumDate(album.event_date), album.venue].filter(Boolean).join(', ');
+  const date = formatAlbumDate(album.event_date);
+  const meta = [occasion, date, album.venue].filter(Boolean);
 
   return (
-    <header className="relative min-h-[100svh] bg-wine text-porcelain overflow-hidden">
-      {/* Blurred echo of the cover photo, so the whole screen carries its colour */}
-      {album.cover_photo && (
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-cover bg-center opacity-25 blur-3xl scale-125"
-          style={{ backgroundImage: `url(${album.cover_photo})` }}
-        />
-      )}
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-wine/40 via-wine/70 to-wine" />
+    <header ref={hero} className="relative h-[100svh] min-h-[34rem] overflow-hidden bg-wine text-white">
+      <motion.div style={{ y: photoY }} className="absolute inset-0">
+        {src && (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            fetchpriority="high"
+            onLoad={() => setLoaded(true)}
+            className={`cover-drift absolute inset-0 w-full h-full object-cover object-[50%_30%] transition-opacity duration-1000 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          />
+        )}
+      </motion.div>
 
-      <div className="relative mx-auto max-w-6xl min-h-[100svh] px-6 pt-8 pb-10 flex flex-col md:grid md:grid-cols-2 md:items-center md:gap-16">
-        {/* Logo - the studio is the first thing the client sees */}
-        <motion.div {...rise(0)} className="flex flex-col items-center md:absolute md:top-8 md:left-1/2 md:-translate-x-1/2">
-          <StudioMedallion size="md" />
-          <p className="mt-3 text-[0.8rem] text-porcelain/70">{STUDIO.tagline}</p>
-        </motion.div>
+      {/* Only enough shade for the logo and title to read - the photo stays the hero */}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/30 to-transparent" />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
 
-        {/* The arch */}
-        <motion.div
-          initial={reduce ? false : { clipPath: 'inset(100% 0 0 0)' }}
-          animate={{ clipPath: 'inset(0% 0 0 0)' }}
-          transition={{ delay: 0.25, duration: 1.4, ease }}
-          className="arch relative mx-auto mt-8 md:mt-24 w-[72vw] max-w-[22rem] aspect-[3/4.2] bg-kumkum ring-1 ring-marigold/50 ring-offset-[6px] ring-offset-wine"
-        >
-          {album.cover_photo ? (
-            <img
-              src={album.cover_photo}
-              alt=""
-              className="cover-drift absolute inset-0 w-full h-full object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <StudioMedallion size="sm" />
-            </div>
+      <motion.div {...rise(0.2)} className="absolute top-5 md:top-7 inset-x-0 flex justify-center">
+        <StudioMedallion size="sm" className="!w-14 !h-14 md:!w-16 md:!h-16 !p-2" />
+      </motion.div>
+
+      <motion.div
+        style={{ y: textY, opacity: fade }}
+        className="absolute inset-x-0 bottom-0 pb-10 md:pb-16"
+      >
+        <div className="mx-auto max-w-6xl px-6 md:px-10 flex flex-col items-center text-center md:items-start md:text-left">
+          {meta.length > 0 && (
+            <motion.p {...rise(0.7)} className="cover-text text-[0.82rem] md:text-[0.95rem] text-white/85 flex flex-wrap justify-center md:justify-start gap-x-2 md:gap-x-3 gap-y-1">
+              {meta.map((m, i) => (
+                <span key={m} className="inline-flex items-center gap-2 md:gap-3">
+                  {i > 0 && <span aria-hidden className="w-3.5 md:w-6 h-px bg-marigold" />}
+                  {m}
+                </span>
+              ))}
+            </motion.p>
           )}
-        </motion.div>
 
-        {/* Names + actions */}
-        <div className="mt-9 md:mt-24 text-center md:text-left flex flex-col items-center md:items-start">
-          <motion.h1 {...rise(0.9)} className="font-bodoni font-normal leading-[0.95] text-[clamp(2.75rem,13vw,5.5rem)]">
+          <motion.h1 {...rise(0.45)} className="cover-text mt-3 font-bodoni font-normal leading-[0.92] text-[clamp(3rem,14vw,7rem)]">
             {names ? (
               <>
-                <span className="block">{names[0]}</span>
-                <span className="block font-bodoni italic text-marigold text-[0.55em] my-1 md:my-2">&amp;</span>
-                <span className="block">{names[1]}</span>
+                {names[0]}
+                <span className="font-bodoni italic text-marigold text-[0.6em] mx-[0.18em] align-[0.12em]">&amp;</span>
+                <br className="md:hidden" />
+                {names[1]}
               </>
             ) : (
               album.name
             )}
           </motion.h1>
 
-          {meta && (
-            <motion.p {...rise(1.05)} className="mt-5 text-porcelain/75 text-[0.95rem]">
-              {meta}
-            </motion.p>
-          )}
-
-          <motion.div {...rise(1.2)} className="mt-8 w-full max-w-sm flex flex-col sm:flex-row gap-3">
+          <motion.div {...rise(0.9)} className="mt-8 w-full max-w-sm flex gap-3">
             <button
               onClick={onView}
-              className="album-focus flex-1 h-12 rounded-full bg-porcelain text-wine font-medium text-[0.95rem] active:scale-[0.98] transition-transform"
+              className="album-focus flex-1 h-12 rounded-full bg-white text-wine font-medium text-[0.95rem] active:scale-[0.98] transition-transform"
             >
               Open album
             </button>
             <button
               onClick={onFindMe}
-              className="album-focus flex-1 h-12 rounded-full border border-marigold/70 text-marigold font-medium text-[0.95rem] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+              className="album-focus flex-1 h-12 rounded-full bg-white/15 backdrop-blur-md border border-white/40 text-white font-medium text-[0.95rem] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
             >
               <ScanFace className="w-[18px] h-[18px]" />
               Find my photos
@@ -107,20 +198,20 @@ export default function AlbumCover({ album, onView, onFindMe }) {
           </motion.div>
 
           {album.photo_count > 0 && (
-            <motion.p {...rise(1.3)} className="mt-4 text-sm text-porcelain/50">
-              {album.photo_count.toLocaleString('en-IN')} photographs
+            <motion.p {...rise(1)} className="cover-text mt-4 text-sm text-white/70">
+              {album.photo_count.toLocaleString('en-IN')} photographs by {STUDIO.name}
             </motion.p>
           )}
         </div>
+      </motion.div>
 
-        <button
-          onClick={onView}
-          aria-label="Scroll to album"
-          className="album-focus hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 text-porcelain/50 hover:text-porcelain"
-        >
-          <ChevronDown className="w-6 h-6 animate-bounce" />
-        </button>
-      </div>
+      <button
+        onClick={onView}
+        aria-label="Scroll to album"
+        className="album-focus hidden md:flex absolute bottom-6 right-8 text-white/70 hover:text-white"
+      >
+        <ChevronDown className="w-7 h-7 animate-bounce" />
+      </button>
     </header>
   );
 }

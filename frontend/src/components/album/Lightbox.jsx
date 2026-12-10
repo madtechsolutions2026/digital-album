@@ -1,11 +1,11 @@
 import { useEffect, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, Heart, Download, Share2, Check } from 'lucide-react';
-import { downloadPhoto, photoFilename } from '../../lib/download';
+import { downloadPhoto } from '../../lib/download';
 
 const SWIPE = 70;
 
-export default function Lightbox({ photos, index, onIndex, onClose, favorites, onToggleFav, albumName }) {
+export default function Lightbox({ photos, index, onIndex, onClose, favorites, onToggleFav, album }) {
   const photo = photos[index];
   const [dir, setDir] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -47,7 +47,7 @@ export default function Lightbox({ photos, index, onIndex, onClose, favorites, o
   const chapter = photo.photo_metadata?.category;
 
   const share = async () => {
-    const data = { title: albumName, url: photo.file_path };
+    const data = { title: album.name, url: photo.file_path };
     if (navigator.share) {
       try { await navigator.share(data); return; } catch { /* cancelled */ }
     }
@@ -70,7 +70,7 @@ export default function Lightbox({ photos, index, onIndex, onClose, favorites, o
     >
       {/* Top bar */}
       <div
-        className={`absolute top-0 inset-x-0 z-10 flex items-center gap-3 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 bg-gradient-to-b from-black/70 to-transparent transition-opacity ${chrome ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`absolute top-0 inset-x-0 z-10 flex items-center gap-3 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 bg-gradient-to-b from-black/45 to-transparent transition-opacity ${chrome ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       >
         <button onClick={onClose} aria-label="Close" className="album-focus w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10">
           <X className="w-6 h-6" />
@@ -122,13 +122,13 @@ export default function Lightbox({ photos, index, onIndex, onClose, favorites, o
 
       {/* Action bar */}
       <div
-        className={`absolute bottom-0 inset-x-0 z-10 pb-safe pt-8 bg-gradient-to-t from-black/75 to-transparent transition-opacity ${chrome ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`absolute bottom-0 inset-x-0 z-10 pb-safe pt-8 bg-gradient-to-t from-black/50 to-transparent transition-opacity ${chrome ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       >
         <div className="mx-auto max-w-xs flex items-center justify-around">
           <Action onClick={() => onToggleFav(photo.photo_id)} label={isFav ? 'Saved' : 'Favourite'}>
             <Heart className={`w-6 h-6 ${isFav ? 'fill-marigold text-marigold' : ''}`} />
           </Action>
-          <Action onClick={() => downloadPhoto(photo.file_path, photoFilename(photo, albumName))} label="Download">
+          <Action onClick={() => downloadPhoto(album, photo)} label="Download">
             <Download className="w-6 h-6" />
           </Action>
           <Action onClick={share} label={copied ? 'Copied' : 'Share'}>

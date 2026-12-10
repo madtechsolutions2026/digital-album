@@ -1,37 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root { font-family: 'DM Sans', system-ui, sans-serif; color: #19221e; background: #f6f7f2; font-synthesis: none; }
+:root { font-family: 'Inter', system-ui, sans-serif; color: #201e1b; background: #faf6f0; font-synthesis: none; }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: #f6f7f2; }
+body { margin: 0; min-width: 320px; background: #faf6f0; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 
 @layer utilities {
-  .display-font { font-family: 'Playfair Display', Georgia, serif; }
-  .app-shell { min-height: 100vh; background: #f6f7f2; }
-  .soft-card { background: rgba(255,255,255,.86); border: 1px solid rgba(32,55,45,.09); box-shadow: 0 18px 45px rgba(40,57,47,.06); }
-  .nav-item { @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition; color: #607067; }
-  .nav-item:hover { background: #edf1e9; color: #253d30; }
-  .nav-item.active { background: #e2ebdf; color: #1e4b34; }
+  .display-font { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; letter-spacing: 0; }
+  .app-shell { min-height: 100vh; background: #faf6f0; }
+  .soft-card { background: rgba(255,255,255,.86); border: 1px solid rgba(50,44,37,.09); box-shadow: 0 18px 45px rgba(54,48,43,.06); }
+  .nav-item { @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition; color: #6d6863; }
+  .nav-item:hover { background: #f0edea; color: #38312a; }
+  .nav-item.active { background: #f3ebe0; color: #4a3b32; box-shadow: inset 3px 0 0 #C6A15B; }
   .metric-card { @apply soft-card rounded-2xl p-5; min-height: 142px; }
   .pill { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold; }
-  .tiny-label { @apply text-[10px] font-bold uppercase tracking-[.17em]; color: #829087; }
-  .primary-button { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition; background: #205c3b; box-shadow: 0 8px 20px rgba(32,92,59,.18); }
-  .primary-button:hover { background: #174a2f; transform: translateY(-1px); }
-  .secondary-button { @apply inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition; border-color: #dbe3d9; background: #fff; color: #385146; }
-  .secondary-button:hover { border-color: #aebead; background: #f8faf6; }
-  .form-input { @apply w-full rounded-xl border bg-white px-3.5 py-3 text-sm outline-none transition; border-color: #dce5da; color: #27362e; }
-  .form-input:focus { border-color: #639176; box-shadow: 0 0 0 3px rgba(89,137,107,.12); }
-  .table-row { @apply grid items-center gap-3 border-b px-5 py-4 text-sm; border-color: #edf0eb; }
+  .tiny-label { @apply text-[10px] font-bold uppercase tracking-[.17em]; color: #8d8985; }
+  .primary-button { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition; background: #4a3b32; box-shadow: 0 8px 20px rgba(74,59,50,.18); }
+  .primary-button:hover { background: #3a2d25; transform: translateY(-1px); }
+  .secondary-button { @apply inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition; border-color: #e2dedb; background: #fff; color: #4c443d; }
+  .secondary-button:hover { border-color: #bbb6b0; background: #f9f8f7; }
+  .form-input { @apply w-full rounded-xl border bg-white px-3.5 py-3 text-sm outline-none transition; border-color: #e3e0dc; color: #332f2a; }
+  .form-input:focus { border-color: #887a6c; box-shadow: 0 0 0 3px rgba(127,113,99,.12); }
+  .table-row { @apply grid items-center gap-3 border-b px-5 py-4 text-sm; border-color: #efeeec; }
 }
 
 @media (max-width: 900px) { .desktop-sidebar { display: none; } .desktop-top-search { display: none; } .main-content { padding: 20px !important; } }
 
-/* Shoot @ Sight website fonts (variable woff2, copied from the website) */
+/* Shoot @ Sight website fonts - variable fonts (every weight in one file), copied from the website */
 @font-face {
   font-family: 'Cormorant Garamond';
   font-style: normal;
@@ -77,31 +75,94 @@ button { cursor: pointer; }
     overflow: hidden;
   }
 
-  /* Editorial dense grid. Row height = column width / 1.5, so a landscape
-     tile (2 cols x 2 rows) is 3:2 and a portrait tile (1 x 2) is 3:4. */
-  .album-grid {
-    --cols: 2;
-    --gap: 3px;
-    container-type: inline-size;
+  /* Justified photo rows (see lib/justify.js). Rows far off-screen skip
+     layout and paint, which keeps long albums smooth on phones. */
+  .photo-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--row-h, 240px);
   }
-  .album-grid > .album-grid-inner {
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-auto-flow: row dense;
-    gap: var(--gap);
-    grid-auto-rows: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) / 1.5);
+  .photo-tile { background: #ece2d5; }
+  .photo-img {
+    opacity: 0;
+    transform: scale(1.015);
+    transition: opacity 0.5s ease, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  @media (min-width: 768px) {
-    .album-grid { --cols: 4; --gap: 6px; }
+  .photo-img.is-loaded { opacity: 1; transform: none; }
+  @media (hover: hover) {
+    .photo-tile:hover .photo-img.is-loaded { transform: scale(1.02); }
   }
-  @media (min-width: 1280px) {
-    .album-grid { --cols: 6; --gap: 6px; }
+
+  .photo-action {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: rgba(30, 24, 19, 0.38);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    transition: background-color 0.2s ease, transform 0.15s ease, opacity 0.25s ease;
   }
-  .tile-portrait { grid-column: span 1; grid-row: span 2; }
-  .tile-landscape { grid-column: span 2; grid-row: span 2; }
-  .tile-pano { grid-column: 1 / -1; grid-row: span 2; }
-  @media (min-width: 768px) {
-    .tile-hero { grid-column: span 4; grid-row: span 4; }
+  .photo-action:active { transform: scale(0.9); }
+  .photo-action:hover { background: rgba(30, 24, 19, 0.6); }
+  .photo-action.is-on { color: #C6A15B; background: rgba(255, 255, 255, 0.92); }
+  .photo-action:focus-visible { outline: 2px solid #C6A15B; outline-offset: 2px; }
+  /* Mouse users see actions on hover; a hearted photo always shows its heart */
+  @media (hover: hover) and (pointer: fine) {
+    .photo-actions .photo-action { opacity: 0; }
+    .photo-tile:hover .photo-action,
+    .photo-tile:focus-within .photo-action,
+    .photo-actions .photo-action.is-on { opacity: 1; }
+  }
+
+  .chapter-card {
+    box-shadow: 0 14px 30px -18px rgba(30, 24, 19, 0.55);
+    transform: translateZ(0);
+  }
+
+  /* Scroll-in reveals (lib/reveal.js sets data-in when on screen).
+     --i staggers siblings: photos in a row, chapter cards in a grid. */
+  .reveal {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+    transition:
+      opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--i, 0) * 90ms);
+  }
+  .reveal[data-in] { opacity: 1; transform: none; }
+
+  .reveal-row > .photo-tile {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+    transition:
+      opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--i, 0) * 80ms);
+  }
+  .reveal-row[data-in] > .photo-tile { opacity: 1; transform: none; }
+
+  .photo-caption { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45); }
+  /* A photo shown whole on the cover melts into its blurred backdrop - no hard edge */
+  .cover-feather-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  }
+  .cover-feather-y {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  }
+  .cover-text { text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+
+  .album-root { scroll-behavior: smooth; }
+  html:has(.album-root) { scroll-behavior: smooth; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo-img, .photo-img.is-loaded { transform: none; transition: opacity 0.2s linear; }
+    .reveal, .reveal-row > .photo-tile { opacity: 1; transform: none; transition: none; }
+    html:has(.album-root) { scroll-behavior: auto; }
   }
 
   .no-scrollbar { scrollbar-width: none; }
@@ -116,7 +177,7 @@ button { cursor: pointer; }
 }
 
 @keyframes coverDrift {
-  from { transform: scale(1.12); }
+  from { transform: scale(1.08); }
   to { transform: scale(1); }
 }
 .cover-drift { animation: coverDrift 9s cubic-bezier(0.2, 0.6, 0.2, 1) both; }

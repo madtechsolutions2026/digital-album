@@ -4,7 +4,8 @@ import { Heart, ImageOff } from 'lucide-react';
 
 import AlbumCover, { StudioMedallion } from '../components/album/AlbumCover';
 import AlbumBar from '../components/album/AlbumBar';
-import ChapterRail from '../components/album/ChapterRail';
+import ChapterCards from '../components/album/ChapterCards';
+import DownloadSheet from '../components/album/DownloadSheet';
 import PhotoGrid from '../components/album/PhotoGrid';
 import Lightbox from '../components/album/Lightbox';
 import FaceSearchSheet from '../components/album/FaceSearchSheet';
@@ -14,9 +15,9 @@ import { galleryAPI, photosAPI } from '../lib/api';
 import { getGallerySession, saveGallerySession, clearGallerySession } from '../lib/gallerySession';
 import { loadFavorites, saveFavorites } from '../lib/favorites';
 import { buildChapters } from '../lib/album';
+import { albumDownloadUrl, downloadPhoto, startDownload } from '../lib/download';
 import { STUDIO } from '../config/studio';
-
-const PREVIEW = 12; // photos per chapter on the "All" view
+import { useReveal } from '../lib/reveal';
 
 // Rendered by main.jsx for /e/<slug> (client share link) and /gallery (code + password).
 export default function AlbumPage({ slug }) {
@@ -24,6 +25,7 @@ export default function AlbumPage({ slug }) {
   const [status, setStatus] = useState(slug ? 'opening' : getGallerySession() ? 'ready' : 'locked');
   const [photos, setPhotos] = useState([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [photosReady, setPhotosReady] = useState(false);
   const [active, setActive] = useState('__all');
   const [favorites, setFavorites] = useState(new Set());
   const [lightbox, setLightbox] = useState(null); // { list, index }
@@ -33,6 +35,7 @@ export default function AlbumPage({ slug }) {
   const [faceMatch, setFaceMatch] = useState(null); // { selfie, ids, count }
   const [toast, setToast] = useState('');
   const [pastCover, setPastCover] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const startRef = useRef(null);
 
   // The dock stays out of the way until the reader leaves the cover
@@ -73,7 +76,7 @@ export default function AlbumPage({ slug }) {
           setStatus(slug ? 'invalid' : 'locked');
         }
       })
-      .finally(() => setLoadingPhotos(false));
+      .finally(() => { setLoadingPhotos(false); setPhotosReady(true); });
   }, [status, album?.event_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -81,8 +84,10 @@ export default function AlbumPage({ slug }) {
   }, [album?.name]);
 
   const chapters = useMemo(() => buildChapters(photos, album?.categories || []), [photos, album?.categories]);
+  const albumOrder = useMemo(() => chapters.flatMap((c) => c.photos), [chapters]);
   const byId = useMemo(() => new Map(photos.map((p) => [p.photo_id, p])), [photos]);
   const favPhotos = useMemo(() => photos.filter((p) => favorites.has(p.photo_id)), [photos, favorites]);
+  const currentChapter = chapters.length > 1 ? chapters.find((c) => c.name === active) : null;
 
   const flash = (msg) => {
     setToast(msg);
@@ -120,6 +125,25 @@ export default function AlbumPage({ slug }) {
     }
     try { await navigator.clipboard.writeText(url); flash('Album link copied'); }
     catch { flash(url); }
+  };
+
+  const savePhoto = useCallback((photo) => {
+    downloadPhoto(album, photo);
+    flash('Downloading photo');
+  }, [album]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runDownload = (kind) => {
+    setDownloadOpen(false);
+    if (kind === 'favourites') {
+      startDownload(albumDownloadUrl(album, { ids: favPhotos.map((p) => p.photo_id) }));
+      flash(`Preparing ${favPhotos.length} favourite${favPhotos.length === 1 ? '' : 's'}`);
+    } else if (kind === 'chapter' && currentChapter) {
+      startDownload(albumDownloadUrl(album, { chapter: currentChapter.name }));
+      flash(`Preparing ${currentChapter.name}`);
+    } else {
+      startDownload(albumDownloadUrl(album));
+      flash('Preparing your album download');
+    }
   };
 
   const runFaceSearch = async (file, previewUrl) => {
@@ -166,41 +190,40 @@ export default function AlbumPage({ slug }) {
 
   const matchPhotos = faceMatch ? faceMatch.ids.map((id) => byId.get(id)).filter(Boolean) : null;
   const open = (list) => (photo) => setLightbox({ list, index: list.findIndex((p) => p.photo_id === photo.photo_id) });
+  const gridProps = { favorites, onToggleFav: toggleFav, onDownload: savePhoto };
 
   let body;
   if (loadingPhotos) {
     body = <GridSkeleton />;
   } else if (matchPhotos) {
     body = matchPhotos.length ? (
-      <PhotoGrid photos={matchPhotos} onOpen={open(matchPhotos)} favorites={favorites} />
+      <Frame><PhotoGrid photos={matchPhotos} onOpen={open(matchPhotos)} {...gridProps} /></Frame>
     ) : (
       <Empty title="No photos of you found yet" text="Try a front-facing selfie in good light. If photos are still being processed, check back later." />
     );
   } else if (active === '__fav') {
     body = favPhotos.length ? (
-      <PhotoGrid photos={favPhotos} onOpen={open(favPhotos)} favorites={favorites} />
+      <>
+        <ChapterHeading title="Favourites" count={favPhotos.length} action={{ label: 'Download favourites', onClick: () => runDownload('favourites') }} />
+        <Frame><PhotoGrid photos={favPhotos} onOpen={open(favPhotos)} {...gridProps} /></Frame>
+      </>
     ) : (
       <Empty icon={Heart} title="No favourites yet" text="Tap the heart on any photo to keep it here. Favourites stay on this device." />
     );
   } else if (active === '__all') {
     body = photos.length ? (
-      <div className="space-y-14">
-        {chapters.map((ch) => (
-          <section key={ch.name}>
-            <div className="mx-auto max-w-6xl px-5 mb-4 flex items-end justify-between gap-4">
-              <div>
-                <h2 className="font-bodoni text-[1.75rem] md:text-[2.25rem] leading-none">{ch.name}</h2>
-                <p className="text-sm text-album/50 mt-1.5">{ch.photos.length} photos</p>
-              </div>
-              {ch.photos.length > PREVIEW && (
-                <button onClick={() => select(ch.name)} className="album-focus shrink-0 text-sm font-medium text-kumkum underline underline-offset-4 decoration-marigold decoration-2">
-                  See all {ch.photos.length}
-                </button>
-              )}
-            </div>
-            <div className="mx-auto max-w-[96rem]">
-              <PhotoGrid photos={ch.photos} limit={PREVIEW} onOpen={open(ch.photos)} favorites={favorites} />
-            </div>
+      <div className="space-y-12 md:space-y-16">
+        {chapters.map((ch, i) => (
+          <section key={ch.name} id={`chapter-${i}`} className="scroll-mt-28">
+            {(chapters.length > 1 || i === 0) && (
+              <ChapterHeading
+                title={ch.name}
+                count={ch.photos.length}
+                n={chapters.length > 1 ? i + 1 : null}
+                action={chapters.length > 1 ? { label: 'Open chapter', onClick: () => select(ch.name) } : null}
+              />
+            )}
+            <Frame><PhotoGrid photos={ch.photos} onOpen={open(ch.photos)} priority={i === 0} {...gridProps} /></Frame>
           </section>
         ))}
       </div>
@@ -211,20 +234,21 @@ export default function AlbumPage({ slug }) {
     const ch = chapters.find((c) => c.name === active);
     body = ch ? (
       <>
-        <div className="mx-auto max-w-6xl px-5 mb-5">
-          <h2 className="font-bodoni text-[2.25rem] md:text-[3rem] leading-none">{ch.name}</h2>
-          <p className="text-sm text-album/50 mt-2">{ch.photos.length} photos</p>
-        </div>
-        <div className="mx-auto max-w-[96rem]">
-          <PhotoGrid photos={ch.photos} onOpen={open(ch.photos)} favorites={favorites} />
-        </div>
+        <ChapterHeading
+          title={ch.name}
+          count={ch.photos.length}
+          n={chapters.indexOf(ch) + 1}
+          large
+          action={{ label: 'Download chapter', onClick: () => runDownload('chapter') }}
+        />
+        <Frame><PhotoGrid photos={ch.photos} onOpen={open(ch.photos)} priority {...gridProps} /></Frame>
       </>
     ) : null;
   }
 
   return (
     <div className="album-root min-h-screen">
-      <AlbumCover album={album} onView={scrollToAlbum} onFindMe={() => setFaceOpen(true)} />
+      <AlbumCover album={album} photos={albumOrder} photosReady={photosReady} onView={scrollToAlbum} onFindMe={() => setFaceOpen(true)} />
 
       <div ref={startRef} />
       <AlbumBar
@@ -237,13 +261,14 @@ export default function AlbumPage({ slug }) {
         onFindMe={() => setFaceOpen(true)}
         favCount={favorites.size}
         onShare={shareAlbum}
+        onDownload={() => setDownloadOpen(true)}
       />
 
-      {active === '__all' && !faceMatch && <ChapterRail chapters={chapters} onOpen={select} />}
+      {active === '__all' && !faceMatch && <ChapterCards chapters={chapters} onOpen={select} />}
 
       <main className={`pb-6 ${active === '__all' && !faceMatch ? 'pt-6' : 'pt-8'}`}>{body}</main>
 
-      <StudioFooter />
+      <StudioFooter album={album} />
 
       <BottomDock
         onChapters={() => { setFaceMatch(null); setActive('__all'); setTimeout(() => document.getElementById('chapters')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
@@ -252,8 +277,8 @@ export default function AlbumPage({ slug }) {
         favActive={active === '__fav' && !faceMatch}
         favCount={favorites.size}
         onShare={shareAlbum}
+        onDownload={() => setDownloadOpen(true)}
         visible={pastCover}
-        onStudio={() => document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' })}
       />
 
       <AnimatePresence>
@@ -276,7 +301,19 @@ export default function AlbumPage({ slug }) {
             onClose={() => setLightbox(null)}
             favorites={favorites}
             onToggleFav={toggleFav}
-            albumName={album.name}
+            album={album}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {downloadOpen && (
+          <DownloadSheet
+            total={photos.length}
+            favCount={favPhotos.length}
+            chapter={currentChapter}
+            onDownload={runDownload}
+            onClose={() => setDownloadOpen(false)}
           />
         )}
       </AnimatePresence>
@@ -309,14 +346,44 @@ function Empty({ icon: Icon = ImageOff, title, text }) {
   );
 }
 
-function GridSkeleton() {
+function Frame({ children }) {
+  return <div className="mx-auto max-w-[100rem] px-1 md:px-6">{children}</div>;
+}
+
+function ChapterHeading({ title, count, n, action, large }) {
+  const ref = useReveal();
   return (
-    <div className="album-grid mx-auto max-w-[96rem]">
-      <div className="album-grid-inner">
-        {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className={`bg-blush animate-pulse ${i % 3 === 0 ? 'tile-landscape' : 'tile-portrait'}`} />
-        ))}
+    <div ref={ref} className="reveal mx-auto max-w-[100rem] px-4 md:px-6 mb-4 md:mb-6 flex items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h2 className={`font-bodoni leading-[1.05] ${large ? 'text-[2.2rem] md:text-[3.2rem]' : 'text-[1.7rem] md:text-[2.3rem]'}`}>
+          {n != null && <span className="text-marigold mr-2">{String(n).padStart(2, '0')}</span>}
+          {title}
+        </h2>
+        <p className="text-sm text-album/50 mt-1.5">{count} photos</p>
       </div>
+      {action && (
+        <button
+          onClick={action.onClick}
+          className="album-focus shrink-0 text-sm font-medium text-kumkum underline underline-offset-4 decoration-marigold decoration-2"
+        >
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function GridSkeleton() {
+  const rows = [[0.67, 1.5], [1.5], [0.67, 0.67], [1.5, 0.67]];
+  return (
+    <div className="mx-auto max-w-[100rem] px-1 md:px-6 space-y-1 md:space-y-2">
+      {rows.map((row, r) => (
+        <div key={r} className="flex gap-1 md:gap-2 h-[45vw] max-h-[340px]">
+          {row.map((a, i) => (
+            <div key={i} className="bg-blush rounded-[3px] md:rounded-md animate-pulse" style={{ flex: a }} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

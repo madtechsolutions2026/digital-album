@@ -11,6 +11,7 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm import noload
 from pydantic import BaseModel, Field
 
 from app.database import get_db
@@ -193,7 +194,7 @@ async def list_events(
 
     # Get all events with photo counts
     result = await db.execute(
-        select(Event, func.count(Photo.photo_id).label('photo_count'))
+        select(Event, func.count(Photo.photo_id).label('photo_count')).options(noload(Event.photos))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
         .group_by(Event.event_id)
         .order_by(Event.created_at.desc())
@@ -239,7 +240,7 @@ async def get_event(
     
     # Get event with photo count
     result = await db.execute(
-        select(Event, func.count(Photo.photo_id).label('photo_count'))
+        select(Event, func.count(Photo.photo_id).label('photo_count')).options(noload(Event.photos))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
         .where(Event.event_id == event_id)
         .group_by(Event.event_id)
@@ -272,7 +273,7 @@ async def update_event(
     from app.models.photo import Photo
     from app.services.cache import events_list_cache, event_photos_cache
 
-    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
@@ -312,12 +313,12 @@ async def list_event_photos_admin(
 ):
     from app.models.photo import Photo
 
-    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
     photos = (await db.execute(
-        select(Photo).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.asc())
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.asc())
     )).scalars().all()
 
     return {
@@ -354,14 +355,14 @@ async def rename_category(
     from app.models.photo import Photo
     from app.services.cache import events_list_cache, event_photos_cache
 
-    event = (await db.execute(select(Event).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
     src = body.from_name.strip()
     dst = (body.to_name or '').strip() or None
 
-    photos = (await db.execute(select(Photo).where(Photo.event_id == event_id))).scalars().all()
+    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == event_id))).scalars().all()
     moved = 0
     for p in photos:
         meta = dict(p.photo_metadata or {})
@@ -550,13 +551,13 @@ async def get_event_folders(
     from app.models.photo import Photo
     from app.models.guest import Guest
 
-    ev_res = await db.execute(select(Event).where(Event.event_id == event_id))
+    ev_res = await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))
     event = ev_res.scalar_one_or_none()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
 
     photos_res = await db.execute(
-        select(Photo).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.desc())
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.desc())
     )
     photos = photos_res.scalars().all()
 

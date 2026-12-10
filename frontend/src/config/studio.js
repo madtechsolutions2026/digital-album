@@ -6,11 +6,28 @@ export const STUDIO = {
   tagline: 'Wedding photographers & filmmakers',
   logo: 'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/logo_1.webp',
 
-  // Contact - shown in the album footer as "Book us" buttons
-  whatsapp: '', // digits with country code, e.g. '919876543210'
-  phone: '',    // e.g. '+91 98765 43210'
-  instagram: '', // handle without @
-  website: '',
+  // Contact - shown in the album's closing section. Leave a field empty ('') to hide it.
+  whatsapp: '919900233338', // digits with country code
+  phone: '+91 99002 33338',
+  email: 'connect@shootatsightweddings.com',
+  instagram: 'shootatsightweddings', // handle without @
+  website: 'https://www.shootatsightweddings.com',
+  contactPage: 'https://www.shootatsightweddings.com/contact',
+
+  // Studio photos (from the website) used as backgrounds in the studio console
+  backdrops: {
+    landscape: [
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/NAVEEN%20AND%20KATE/SYD08467.webp',
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/_DSC3521_-_Copy.webp',
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/KRP_9777.webp',
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/2S9A3065.webp',
+    ],
+    portrait: [
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/SAS_3280.webp',
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/NGD_4961.webp',
+      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/_I3A6612.webp',
+    ],
+  },
 };
 
 // Suggested chapter names in the admin "Add chapter" picker.

@@ -9,6 +9,7 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 from sqlalchemy import select, func
+from sqlalchemy.orm import noload
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 import numpy as np
@@ -52,7 +53,9 @@ class PhotoRepository:
         """
         try:
             result = await self.session.execute(
-                select(Event).where(Event.event_id == event_id)
+                # Only the event row - its photos (and their face data) are
+                # never needed here and would load the whole album.
+                select(Event).options(noload(Event.photos)).where(Event.event_id == event_id)
             )
             return result.scalar_one_or_none()
             

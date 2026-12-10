@@ -75,13 +75,13 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 40, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-        className="relative w-full sm:max-w-4xl max-h-[94svh] overflow-hidden rounded-t-[1.75rem] sm:rounded-[1.75rem] bg-[#f6f7f2] shadow-2xl flex"
+        className="relative w-full sm:max-w-4xl max-h-[94svh] overflow-hidden rounded-t-[1.75rem] sm:rounded-[1.75rem] bg-[#faf6f0] shadow-2xl flex"
       >
         {/* Form side */}
         <div className="flex-1 min-w-0 overflow-y-auto p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3">
             {step !== 'share' ? <Steps step={step} /> : <span className="tiny-label">Ready to share</span>}
-            <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#385146] hover:bg-[#edf1e9]">
+            <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#4c443d] hover:bg-[#f0edea]">
               <X size={16} />
             </button>
           </div>
@@ -96,13 +96,13 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 onSubmit={(e) => { e.preventDefault(); if (detailsValid) setStep('chapters'); }}
                 className="mt-6"
               >
-                <h2 className="display-font text-[1.9rem] leading-tight text-[#1c2d24]">New event</h2>
-                <p className="mt-1 text-sm text-[#718077]">This is what your client sees on the album cover.</p>
+                <h2 className="display-font text-[1.9rem] leading-tight text-[#1e1813]">New event</h2>
+                <p className="mt-1 text-sm text-[#7d7874]">This is what your client sees on the album cover.</p>
 
                 <div className="mt-6 space-y-4">
                   <Field label="Couple names">
                     <input autoFocus value={name} onChange={(e) => setName(e.target.value)} required className="form-input" placeholder="Sharanya + Bharath" />
-                    <span className="mt-1 block text-xs text-[#87938a]">Use + or & between names to stack them on the cover.</span>
+                    <span className="mt-1 block text-xs text-[#918d89]">Use + or & between names to stack them on the cover.</span>
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Date">
@@ -122,8 +122,8 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
 
             {step === 'chapters' && (
               <motion.div key="chapters" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="mt-6">
-                <h2 className="display-font text-[1.9rem] leading-tight text-[#1c2d24]">Categories</h2>
-                <p className="mt-1 text-sm text-[#718077]">
+                <h2 className="display-font text-[1.9rem] leading-tight text-[#1e1813]">Categories</h2>
+                <p className="mt-1 text-sm text-[#7d7874]">
                   Each category becomes a chapter in the client album. You upload photos into them later.
                 </p>
 
@@ -137,7 +137,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                         onClick={() => toggle(c)}
                         aria-pressed={on}
                         className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition ${
-                          on ? 'bg-[#205c3b] text-white' : 'bg-white text-[#385146] ring-1 ring-[#dce5da] hover:ring-[#aebead]'
+                          on ? 'bg-[#4a3b32] text-white' : 'bg-white text-[#4c443d] ring-1 ring-[#e3e0dc] hover:ring-[#bbb6b0]'
                         }`}
                       >
                         {on && <Check size={14} />} {c}
@@ -154,15 +154,15 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </form>
 
                 <div className="mt-6">
-                  <p className="text-sm font-semibold text-[#1c2d24]">Order in the album</p>
+                  <p className="text-sm font-semibold text-[#1e1813]">Order in the album</p>
                   {chapters.length === 0 ? (
-                    <p className="mt-2 text-sm text-[#87938a]">Pick at least one category.</p>
+                    <p className="mt-2 text-sm text-[#918d89]">Pick at least one category.</p>
                   ) : (
-                    <ol className="mt-2 divide-y divide-[#edf0eb] rounded-2xl bg-white ring-1 ring-[#e1e8df]">
+                    <ol className="mt-2 divide-y divide-[#efeeec] rounded-2xl bg-white ring-1 ring-[#e7e3e0]">
                       {chapters.map((c, i) => (
                         <li key={c} className="flex items-center gap-2 px-3 py-2">
-                          <span className="w-5 text-xs text-[#9aa59d] tabular-nums">{i + 1}</span>
-                          <span className="flex-1 truncate text-sm font-medium text-[#27362e]">{c}</span>
+                          <span className="w-5 text-xs text-[#a3a09c] tabular-nums">{i + 1}</span>
+                          <span className="flex-1 truncate text-sm font-medium text-[#332f2a]">{c}</span>
                           <IconBtn label={`Move ${c} up`} onClick={() => move(i, -1)} disabled={i === 0}><ArrowUp size={15} /></IconBtn>
                           <IconBtn label={`Move ${c} down`} onClick={() => move(i, 1)} disabled={i === chapters.length - 1}><ArrowDown size={15} /></IconBtn>
                           <IconBtn label={`Remove ${c}`} onClick={() => toggle(c)}><X size={15} /></IconBtn>
@@ -191,12 +191,12 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
-                  className="grid h-12 w-12 place-items-center rounded-full bg-[#205c3b] text-white"
+                  className="grid h-12 w-12 place-items-center rounded-full bg-[#4a3b32] text-white"
                 >
                   <Check size={24} />
                 </motion.div>
-                <h2 className="display-font mt-4 text-[1.9rem] leading-tight text-[#1c2d24]">{created.name} is ready</h2>
-                <p className="mt-1 text-sm text-[#718077]">
+                <h2 className="display-font mt-4 text-[1.9rem] leading-tight text-[#1e1813]">{created.name} is ready</h2>
+                <p className="mt-1 text-sm text-[#7d7874]">
                   Send the link now so the couple can bookmark it, or after uploading. The same link shows every photo as you add them.
                 </p>
 
@@ -204,9 +204,9 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                   <ShareCard event={created} />
                 </div>
 
-                <div className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-[#e1e8df]">
-                  <p className="text-sm font-semibold text-[#1c2d24]">Optional: code and password</p>
-                  <p className="mt-0.5 text-xs text-[#87938a]">For opening the album at /gallery. The password is shown only now.</p>
+                <div className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-[#e7e3e0]">
+                  <p className="text-sm font-semibold text-[#1e1813]">Optional: code and password</p>
+                  <p className="mt-0.5 text-xs text-[#918d89]">For opening the album at /gallery. The password is shown only now.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Cred label="Code" value={created.access_code} />
                     <Cred label="Password" value={created.password} />
@@ -227,7 +227,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
         </div>
 
         {/* Live preview of what the client will see */}
-        <aside className="hidden md:flex w-[19rem] shrink-0 flex-col items-center justify-center bg-[#1c2d24] px-6 py-8">
+        <aside className="hidden md:flex w-[19rem] shrink-0 flex-col items-center justify-center bg-[#1e1813] px-6 py-8">
           <p className="mb-4 text-xs text-white/60">What your client sees</p>
           <PhonePreview name={name || created?.name} date={date} venue={venue} chapters={chapters} />
         </aside>
@@ -289,11 +289,11 @@ function Steps({ step }) {
     <ol className="flex items-center gap-2 text-xs font-semibold">
       {items.map(([k, label], i) => (
         <li key={k} className="flex items-center gap-2">
-          <span className={`grid h-6 w-6 place-items-center rounded-full ${i <= idx ? 'bg-[#205c3b] text-white' : 'bg-white text-[#9aa59d] ring-1 ring-[#dce5da]'}`}>
+          <span className={`grid h-6 w-6 place-items-center rounded-full ${i <= idx ? 'bg-[#4a3b32] text-white' : 'bg-white text-[#a3a09c] ring-1 ring-[#e3e0dc]'}`}>
             {i < idx ? <Check size={12} /> : i + 1}
           </span>
-          <span className={i <= idx ? 'text-[#1c2d24]' : 'text-[#9aa59d]'}>{label}</span>
-          {i < items.length - 1 && <span className="mx-1 h-px w-6 bg-[#dce5da]" />}
+          <span className={i <= idx ? 'text-[#1e1813]' : 'text-[#a3a09c]'}>{label}</span>
+          {i < items.length - 1 && <span className="mx-1 h-px w-6 bg-[#e3e0dc]" />}
         </li>
       ))}
     </ol>
@@ -303,7 +303,7 @@ function Steps({ step }) {
 function Field({ label, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-[#1c2d24]">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-[#1e1813]">{label}</span>
       {children}
     </label>
   );
@@ -311,7 +311,7 @@ function Field({ label, children }) {
 
 function IconBtn({ label, children, ...props }) {
   return (
-    <button type="button" aria-label={label} title={label} {...props} className="grid h-8 w-8 place-items-center rounded-full text-[#607067] hover:bg-[#edf1e9] disabled:opacity-25">
+    <button type="button" aria-label={label} title={label} {...props} className="grid h-8 w-8 place-items-center rounded-full text-[#6d6863] hover:bg-[#f0edea] disabled:opacity-25">
       {children}
     </button>
   );
@@ -324,13 +324,13 @@ function Cred({ label, value }) {
       onClick={async () => {
         try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ }
       }}
-      className="flex h-12 items-center justify-between rounded-xl bg-[#f6f7f2] px-3 text-left"
+      className="flex h-12 items-center justify-between rounded-xl bg-[#faf6f0] px-3 text-left"
     >
       <span>
-        <span className="block text-[0.65rem] text-[#87938a]">{label}</span>
-        <span className="text-sm font-semibold tracking-[0.15em] text-[#1c2d24]">{value}</span>
+        <span className="block text-[0.65rem] text-[#918d89]">{label}</span>
+        <span className="text-sm font-semibold tracking-[0.15em] text-[#1e1813]">{value}</span>
       </span>
-      {copied && <Check size={15} className="text-[#205c3b]" />}
+      {copied && <Check size={15} className="text-[#4a3b32]" />}
     </button>
   );
 }

@@ -10,6 +10,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Header, UploadFile, File, Form, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
+from sqlalchemy.orm import noload
 
 from app.database import get_db
 from app.api.schemas import (
@@ -401,7 +402,7 @@ async def get_event_photos(
     from app.models.photo import Photo
 
     result = await db.execute(
-        select(Photo).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.desc())
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.event_id == event_id).order_by(Photo.uploaded_at.desc())
     )
     photos = result.scalars().all()
 
@@ -467,7 +468,7 @@ async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends
     from app.services.cache import event_photos_cache
 
     category = (body.category or '').strip() or None
-    photos = (await db.execute(select(Photo).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
 
     event_ids = set()
     for p in photos:
@@ -478,7 +479,7 @@ async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends
 
     # Make sure the chapter exists in each event's ordered list
     if category:
-        for ev in (await db.execute(select(Event).where(Event.event_id.in_(event_ids)))).scalars().all():
+        for ev in (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id.in_(event_ids)))).scalars().all():
             cats = list(ev.categories or [])
             if category not in cats:
                 ev.categories = cats + [category]
@@ -503,7 +504,7 @@ async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db
     from app.models.guest_match import GuestMatch
     from app.services.cache import event_photos_cache, events_list_cache
 
-    photos = (await db.execute(select(Photo).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
     ids = [p.photo_id for p in photos]
     paths = [p.file_path for p in photos]
     event_ids = {p.event_id for p in photos}
@@ -514,7 +515,7 @@ async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db
     def _is_cover(cover: str) -> bool:
         return any(cover == fp or cover.endswith('/' + fp.lstrip('/')) for fp in paths)
 
-    for ev in (await db.execute(select(Event).where(Event.event_id.in_(event_ids)))).scalars().all():
+    for ev in (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id.in_(event_ids)))).scalars().all():
         if ev.cover_url and _is_cover(ev.cover_url):
             ev.cover_url = None
 

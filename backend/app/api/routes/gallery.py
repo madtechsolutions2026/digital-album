@@ -12,6 +12,7 @@ import os
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
+from sqlalchemy.orm import noload
 from pydantic import BaseModel, Field
 
 from app.database import async_session_maker
@@ -56,7 +57,7 @@ async def access_gallery(request: GalleryAccessRequest, response: Response, http
 
     async with async_session_maker() as db:
         result = await db.execute(
-            select(Event).where(Event.access_code == access_code)
+            select(Event).options(noload(Event.photos)).where(Event.access_code == access_code)
         )
         event = result.scalar_one_or_none()
 
@@ -127,7 +128,7 @@ async def _album_payload(db, event: Event) -> dict:
 async def open_shared_gallery(share_slug: str, response: Response, http_request: Request):
     async with async_session_maker() as db:
         event = (await db.execute(
-            select(Event).where(Event.share_slug == share_slug.strip())
+            select(Event).options(noload(Event.photos)).where(Event.share_slug == share_slug.strip())
         )).scalar_one_or_none()
 
         if not event:
@@ -137,3 +138,184 @@ async def open_shared_gallery(share_slug: str, response: Response, http_request:
         payload = await _album_payload(db, event)
         _set_gallery_cookie(response, http_request, payload["data"]["token"])
         return payload
+
+
+# --- Album downloads ---------------------------------------------------------
+#
+# GET /api/gallery/download?event_id=..&token=..[&ids=1,2,3][&chapter=Haldi]
+#
+# Streams one ZIP straight to the browser while photos are still being
+# fetched, so the download starts immediately even for a 1,000-photo album.
+# Photos go into one folder per chapter, in album order. The token is the
+# same event-scoped gallery token the album uses; it travels in the query
+# string because this is a plain browser download, not an XHR.
+
+import asyncio
+import queue
+import re
+import threading
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from typing import Optional
+from urllib.parse import quote
+
+from fastapi.responses import StreamingResponse
+
+from app.services.auth import verify_gallery_access
+
+
+def _safe_name(text: str, fallback: str = "album") -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|]+', "", text or "").strip()
+    return cleaned[:80] or fallback
+
+
+def _read_photo_bytes(file_path: str) -> Optional[bytes]:
+    try:
+        if file_path.startswith(("http://", "https://")):
+            req = urllib.request.Request(file_path, headers={"User-Agent": "digital-album/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read()
+        from app.services.file_storage import FileStorageService
+        path = FileStorageService().get_full_path(file_path.split("/storage/", 1)[-1])
+        return path.read_bytes() if path.is_file() else None
+    except Exception as e:  # one bad photo shouldn't break the whole download
+        logger.warning(f"Download: could not read {file_path}: {e}")
+        return None
+
+
+class _QueueWriter:
+    """File-like object that hands each chunk zipfile writes to a queue."""
+
+    def __init__(self, q: "queue.Queue", cancelled: threading.Event):
+        self.q = q
+        self.cancelled = cancelled
+
+    def write(self, data) -> int:
+        if self.cancelled.is_set():
+            raise IOError("download cancelled")
+        self.q.put(bytes(data), timeout=120)
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+
+def _build_zip(entries, q: "queue.Queue", cancelled: threading.Event) -> None:
+    try:
+        with zipfile.ZipFile(_QueueWriter(q, cancelled), mode="w", compression=zipfile.ZIP_STORED) as zf:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                # map() keeps album order while fetching six photos at a time
+                for (arcname, _), data in zip(entries, pool.map(lambda e: _read_photo_bytes(e[1]), entries)):
+                    if cancelled.is_set():
+                        return
+                    if data:
+                        zf.writestr(zipfile.ZipInfo(arcname, date_time=(2026, 1, 1, 0, 0, 0)), data)
+    except Exception as e:
+        logger.warning(f"Album ZIP stopped: {e}")
+    finally:
+        try:
+            q.put(None, timeout=5)
+        except Exception:
+            pass
+
+
+@router.get(
+    "/download",
+    summary="Download album photos as one ZIP",
+    description="All photos, a chapter, or a chosen set (e.g. favourites), streamed as a ZIP.",
+)
+async def download_album(
+    event_id: int,
+    token: str,
+    ids: Optional[str] = None,
+    chapter: Optional[str] = None,
+):
+    verify_gallery_access(f"Bearer {token}", event_id)
+
+    wanted = None
+    if ids:
+        wanted = {int(x) for x in ids.split(",") if x.strip().isdigit()}
+        if not wanted:
+            raise ValidationError("No photos selected to download.")
+
+    async with async_session_maker() as db:
+        event = (await db.execute(
+            select(Event).options(noload(Event.photos)).where(Event.event_id == event_id)
+        )).scalar_one_or_none()
+        if not event:
+            raise ValidationError("This album no longer exists.")
+        query = select(Photo.photo_id, Photo.file_path, Photo.photo_metadata).where(Photo.event_id == event_id)
+        if wanted:
+            query = query.where(Photo.photo_id.in_(wanted))
+        rows = (await db.execute(query.order_by(Photo.photo_id.asc()))).all()
+
+    order = list(event.categories or [])
+    groups: dict = {}
+    for photo_id, file_path, meta in rows:
+        cat = (meta or {}).get("category") or "Photos"
+        if chapter and cat != chapter:
+            continue
+        groups.setdefault(cat, []).append((photo_id, file_path))
+    if not groups:
+        raise ValidationError("There are no photos to download here yet.")
+
+    names = [c for c in order if c in groups] + [c for c in groups if c not in order]
+    album = _safe_name(event.name)
+    single_folder = len(names) == 1
+    entries = []
+    for n, cat in enumerate(names, start=1):
+        folder = "" if single_folder else f"{n:02d} {_safe_name(cat, 'Photos')}/"
+        for i, (photo_id, file_path) in enumerate(groups[cat], start=1):
+            ext = (file_path.split("?")[0].rsplit(".", 1)[-1] or "jpg").lower()[:5]
+            entries.append((f"{album}/{folder}{album} {n:02d}-{i:04d}.{ext}", file_path))
+
+    # One photo: send the image itself rather than a one-file ZIP
+    if wanted and len(entries) == 1:
+        arcname, file_path = entries[0]
+        data = await asyncio.to_thread(_read_photo_bytes, file_path)
+        if not data:
+            raise ValidationError("This photo couldn't be downloaded right now. Try again in a moment.")
+        fname = arcname.rsplit("/", 1)[-1]
+        ext = fname.rsplit(".", 1)[-1]
+        mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}.get(ext, "application/octet-stream")
+        ascii_fname = re.sub(r"[^A-Za-z0-9 ._-]+", "", fname).strip() or f"photo.{ext}"
+        return Response(
+            content=data,
+            media_type=mime,
+            headers={
+                "Content-Disposition": f"attachment; filename=\"{ascii_fname}\"; filename*=UTF-8''{quote(fname)}",
+                "Cache-Control": "no-store",
+            },
+        )
+
+    label = album
+    if chapter:
+        label = f"{album} - {_safe_name(chapter)}"
+    elif wanted:
+        label = f"{album} - Favourites"
+
+    q: "queue.Queue" = queue.Queue(maxsize=32)
+    cancelled = threading.Event()
+    threading.Thread(target=_build_zip, args=(entries, q, cancelled), daemon=True).start()
+
+    async def stream():
+        try:
+            while True:
+                chunk = await asyncio.to_thread(q.get)
+                if chunk is None:
+                    break
+                yield chunk
+        finally:
+            cancelled.set()
+
+    logger.info(f"Album download: event_id={event_id}, photos={len(entries)}, label={label}")
+    ascii_name = re.sub(r"[^A-Za-z0-9 ._-]+", "", label).strip() or "album"
+    return StreamingResponse(
+        stream(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{ascii_name}.zip\"; filename*=UTF-8''{quote(label)}.zip",
+            "Cache-Control": "no-store",
+        },
+    )

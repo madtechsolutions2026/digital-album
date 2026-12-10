@@ -1,13 +1,15 @@
-import { motion } from 'framer-motion';
-import { ScanFace, Heart, Share2, X } from 'lucide-react';
+import { motion, useScroll, useSpring } from 'framer-motion';
+import { ScanFace, Heart, Share2, Download, X } from 'lucide-react';
 import { STUDIO } from '../../config/studio';
 
 // Sticky header: logo + couple, then the chapter tabs.
 export default function AlbumBar({
-  album, tabs, active, onSelect, faceMatch, onClearFace, onFindMe, favCount, onShare,
+  album, tabs, active, onSelect, faceMatch, onClearFace, onFindMe, favCount, onShare, onDownload,
 }) {
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
   return (
-    <div className="sticky top-0 z-40 bg-porcelain/95 backdrop-blur-md border-b border-kumkum/10">
+    <div className="sticky top-0 z-40 bg-porcelain/90 backdrop-blur-xl border-b border-kumkum/10">
       <div className="mx-auto max-w-6xl px-4 h-14 flex items-center gap-3">
         <img src={STUDIO.logo} alt={STUDIO.name} className="h-8 w-auto max-w-[6.5rem] object-contain" />
         <span className="w-px h-6 bg-kumkum/15" aria-hidden />
@@ -16,6 +18,7 @@ export default function AlbumBar({
         <div className="hidden md:flex items-center gap-1">
           <BarButton onClick={onFindMe} icon={ScanFace} label="Find my photos" strong />
           <BarButton onClick={() => onSelect('__fav')} icon={Heart} label={favCount ? `Favourites (${favCount})` : 'Favourites'} />
+          <BarButton onClick={onDownload} icon={Download} label="Download" />
           <BarButton onClick={onShare} icon={Share2} label="Share" />
         </div>
       </div>
@@ -61,6 +64,11 @@ export default function AlbumBar({
           })}
         </nav>
       )}
+      <motion.div
+        aria-hidden
+        style={{ scaleX: progress }}
+        className="absolute left-0 right-0 -bottom-px h-[2px] origin-left bg-marigold"
+      />
     </div>
   );
 }

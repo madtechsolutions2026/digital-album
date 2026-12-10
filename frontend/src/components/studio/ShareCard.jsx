@@ -34,7 +34,7 @@ export default function ShareCard({ event, compact = false }) {
   };
 
   return (
-    <section className="rounded-3xl bg-[#1c2d24] text-white p-5 md:p-6">
+    <section className="rounded-3xl bg-[#1e1813] text-white p-5 md:p-6">
       <div className={`flex ${compact ? 'flex-col' : 'flex-col sm:flex-row'} gap-5`}>
         <div className="flex-1 min-w-0">
           <h3 className="display-font text-[1.5rem] leading-tight">Client link</h3>
@@ -47,7 +47,7 @@ export default function ShareCard({ event, compact = false }) {
             className="album-focus mt-4 w-full flex items-center gap-3 rounded-2xl bg-white/10 hover:bg-white/15 px-4 h-12 text-left transition-colors"
           >
             <span className="flex-1 truncate text-sm">{url}</span>
-            {copied ? <Check className="w-4 h-4 text-[#c2dfc9] shrink-0" /> : <Copy className="w-4 h-4 shrink-0 text-white/70" />}
+            {copied ? <Check className="w-4 h-4 text-[#d9d0c8] shrink-0" /> : <Copy className="w-4 h-4 shrink-0 text-white/70" />}
           </button>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -55,7 +55,7 @@ export default function ShareCard({ event, compact = false }) {
               href={`https://wa.me/?text=${whatsappText}`}
               target="_blank"
               rel="noreferrer"
-              className="album-focus h-11 rounded-full bg-[#c2dfc9] text-[#1c2d24] font-medium text-sm inline-flex items-center justify-center gap-2"
+              className="album-focus h-11 rounded-full bg-[#d9d0c8] text-[#1e1813] font-medium text-sm inline-flex items-center justify-center gap-2"
             >
               <MessageCircle className="w-4 h-4" /> WhatsApp
             </a>

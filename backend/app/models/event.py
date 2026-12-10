@@ -125,7 +125,11 @@ class Event(Base):
         "Photo",
         back_populates="event",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        # Never loaded implicitly: no code reads this collection, and loading
+        # it pulls in every row below it (face vectors need pgvector).
+        # Deletes still cascade via the database's ON DELETE CASCADE.
+        lazy="noload",
+        passive_deletes=True,
     )
     
     def __repr__(self) -> str:

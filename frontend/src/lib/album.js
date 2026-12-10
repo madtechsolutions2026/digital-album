@@ -14,7 +14,13 @@ export function buildChapters(photos, orderedNames = []) {
     ...[...groups.keys()].filter((n) => !orderedNames.includes(n) && n !== UNCATEGORIZED),
     ...(groups.has(UNCATEGORIZED) ? [UNCATEGORIZED] : []),
   ];
-  return names.map((name) => ({ name, photos: groups.get(name) }));
+  // Upload order within each chapter (the API returns newest first)
+  const byUpload = (a, b) => a.photo_id - b.photo_id;
+  // An album with no categories at all is just "Photos"
+  if (names.length === 1 && names[0] === UNCATEGORIZED) {
+    return [{ name: 'Photos', photos: [...groups.get(UNCATEGORIZED)].sort(byUpload) }];
+  }
+  return names.map((name) => ({ name, photos: [...groups.get(name)].sort(byUpload) }));
 }
 
 export function aspectOf(photo) {

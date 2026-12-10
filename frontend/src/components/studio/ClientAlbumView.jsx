@@ -73,7 +73,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
 
   if (!activeEvent) {
     return (
-      <div className="soft-card rounded-3xl p-8 text-center text-sm text-[#718077]">
+      <div className="soft-card rounded-3xl p-8 text-center text-sm text-[#7d7874]">
         Select or create an event from the Events tab first.
       </div>
     );
@@ -86,9 +86,9 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="tiny-label">Client delivery</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Client album</h1>
-          <p className="mt-1 text-sm text-[#718077] max-w-xl">
-            One link for <b className="text-[#205c3b]">{activeEvent.name}</b>. Clients browse every chapter on their phone
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Client album</h1>
+          <p className="mt-1 text-sm text-[#7d7874] max-w-xl">
+            One link for <b className="text-[#4a3b32]">{activeEvent.name}</b>. Clients browse every chapter on their phone
             and tap Find me to see the photos they're in.
           </p>
         </div>
@@ -104,7 +104,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
           {event.share_slug ? (
             <ShareCard event={event} />
           ) : (
-            <p className="soft-card rounded-3xl p-5 text-sm text-[#718077]">
+            <p className="soft-card rounded-3xl p-5 text-sm text-[#7d7874]">
               This event has no client link yet. Run <code>alembic upgrade head</code> on the backend to create one.
             </p>
           )}
@@ -135,12 +135,12 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
             <section className="soft-card rounded-3xl p-5 md:p-6">
               <h3 className="display-font text-[1.5rem]">Album cover</h3>
               <div className="mt-4 flex gap-4">
-                <div className="w-24 h-32 shrink-0 overflow-hidden rounded-t-full rounded-b-xl bg-[#edf1e9] ring-1 ring-[#dce5da]">
+                <div className="w-24 h-32 shrink-0 overflow-hidden rounded-t-full rounded-b-xl bg-[#f0edea] ring-1 ring-[#e3e0dc]">
                   {(event.cover_url || photos[0]?.file_path) && (
                     <img src={event.cover_url || photos[0]?.file_path} alt="" className="h-full w-full object-cover" />
                   )}
                 </div>
-                <div className="min-w-0 flex-1 text-sm text-[#718077]">
+                <div className="min-w-0 flex-1 text-sm text-[#7d7874]">
                   <p>
                     {event.cover_url
                       ? 'Shown in the arch on the album cover.'
@@ -156,7 +156,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
               >
                 <label className="relative flex-1">
                   <span className="sr-only">Venue or city</span>
-                  <MapPin size={15} className="absolute left-3 top-3.5 text-[#87938a]" />
+                  <MapPin size={15} className="absolute left-3 top-3.5 text-[#918d89]" />
                   <input
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
@@ -174,7 +174,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
                   href={`/e/${event.share_slug}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#205c3b] hover:underline"
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#4a3b32] hover:underline"
                 >
                   <BookImage size={15} /> Open the album as your client sees it
                 </a>

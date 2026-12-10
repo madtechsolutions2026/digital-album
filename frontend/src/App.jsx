@@ -10,16 +10,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { albumStore } from './lib/albumStore';
 import { eventsAPI, galleryAPI, guestsAPI, photosAPI, mediaUrl } from './lib/api';
 import ClientAlbumView from './components/studio/ClientAlbumView';
+import ShareCard from './components/studio/ShareCard';
+import { STUDIO } from './config/studio';
 import CreateEventFlow from './components/studio/CreateEventFlow';
 
 const NAV_ITEMS = [
   { id: 'Overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'Events', label: 'Events', icon: Grid2X2 },
-  { id: 'Client album', label: 'Client album', icon: BookImage },
-  { id: 'Guests', label: 'Guests', icon: Users },
   { id: 'Uploads', label: 'Uploads', icon: FolderUp },
-  { id: 'Match review', label: 'Match review', icon: Sparkles },
-  { id: 'Delivery', label: 'Delivery', icon: Send },
+  { id: 'Client album', label: 'Client album', icon: BookImage },
 ];
 
 const CATEGORIES = ['Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Pre-Wedding', 'Cocktail', 'Other'];
@@ -69,15 +68,21 @@ function StatusBadge({ children }) {
 function Logo() {
   return (
     <div className="flex items-center gap-3">
-      <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#205c3b] text-sm font-bold text-white shadow-lg shadow-emerald-900/15">
-        DG
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white p-1.5 shadow-md ring-1 ring-[#C6A15B]/40">
+        <img src={STUDIO.logo} alt={STUDIO.name} className="max-h-full max-w-full object-contain" />
       </div>
       <div>
-        <p className="text-[15px] font-bold tracking-tight text-[#1e3127]">DG Album</p>
-        <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#829087]">Studio console</p>
+        <p className="display-font text-[1.35rem] leading-none text-[#1e1813]">{STUDIO.name}</p>
+        <p className="mt-1 text-[11px] text-[#8d8985]">Studio console</p>
       </div>
     </div>
   );
+}
+
+// A studio photo for backgrounds - the same one for an event every time.
+function backdropFor(list, seed = 0) {
+  if (!list?.length) return null;
+  return list[Math.abs(Number(seed) || 0) % list.length];
 }
 
 function Toast({ message, onDismiss }) {
@@ -87,9 +92,9 @@ function Toast({ message, onDismiss }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl bg-[#1e3127] px-5 py-3 text-sm text-white shadow-2xl shadow-emerald-950/30"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl bg-[#1e1813] px-5 py-3 text-sm text-white shadow-2xl shadow-stone-950/30"
     >
-      <Check size={18} className="text-[#a4e2ba]" />
+      <Check size={18} className="text-[#C6A15B]" />
       <span>{message}</span>
       <button onClick={onDismiss} className="ml-2 text-white/60 hover:text-white">
         <X size={15} />
@@ -100,18 +105,8 @@ function Toast({ message, onDismiss }) {
 
 function SideBar({ page, setPage, activeEvent, reviewCount }) {
   return (
-    <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 flex w-[244px] flex-col border-r border-[#dfe7dd] bg-[#fbfcf9] px-4 py-6">
+    <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 flex w-[244px] flex-col border-r border-[#e6e2de] bg-[#fdf8f3] px-4 py-6">
       <Logo />
-      <div className="mt-8 rounded-2xl border border-[#e2e9e0] bg-white p-3 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="block text-xs font-bold text-[#274334]">Shoot at Sight</span>
-            <span className="mt-0.5 block text-[11px] text-[#829087]">Wedding studio</span>
-          </div>
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-        </div>
-      </div>
-
       <p className="tiny-label mt-8 px-3">Workspace</p>
       <nav className="mt-3 space-y-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
@@ -131,193 +126,209 @@ function SideBar({ page, setPage, activeEvent, reviewCount }) {
         ))}
       </nav>
 
-      <div className="mt-auto rounded-2xl bg-[#203b2d] p-4 text-white">
-        <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#c9ddcf]">Active event</p>
-        <p className="mt-2 text-base font-bold truncate">{activeEvent ? activeEvent.name : 'No active event'}</p>
-        <p className="mt-0.5 text-xs text-[#c9ddcf]">{activeEvent ? activeEvent.place : 'Create an event to start'}</p>
-        {activeEvent && (
-          <span className="mt-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-mono">
-            Code: {activeEvent.access_code}
-          </span>
-        )}
+      <div className="relative mt-auto overflow-hidden rounded-2xl bg-[#1e1813] text-white">
+        <img
+          src={activeEvent?.cover_url || backdropFor(STUDIO.backdrops?.portrait, activeEvent?.id)}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-[50%_30%]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#1e1813]/90 via-[#1e1813]/45 to-[#1e1813]/10" />
+        <div className="relative px-4 pb-4 pt-24">
+          <p className="text-[11px] text-[#ece2d5]">Active event</p>
+          <p className="display-font mt-1 text-[1.35rem] leading-tight truncate">{activeEvent ? activeEvent.name : 'No active event'}</p>
+          {activeEvent?.place && <p className="mt-0.5 text-xs text-[#ece2d5]">{activeEvent.place}</p>}
+          {activeEvent ? (
+            <span className="mt-2 inline-block rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-mono backdrop-blur">
+              Code: {activeEvent.access_code}
+            </span>
+          ) : (
+            <p className="mt-0.5 text-xs text-[#ece2d5]">Create an event to start</p>
+          )}
+        </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-2 border-t border-[#e2e9e0] pt-4">
-        <div className="grid h-8 w-8 place-items-center rounded-full bg-[#d7ebd9] text-[11px] font-bold text-[#1f5c3a]">
-          SS
+      <div className="mt-5 flex items-center gap-2 border-t border-[#e8e4e1] pt-4">
+        <div className="grid h-8 w-8 place-items-center rounded-full bg-white p-1 ring-1 ring-[#e8e4e1]">
+          <img src={STUDIO.logo} alt="" className="max-h-full max-w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold truncate">Shoot at Sight</p>
-          <p className="text-[10px] text-[#829087]">Wedding Studio</p>
+          <p className="text-xs font-bold truncate">{STUDIO.name}</p>
+          <p className="text-[10px] text-[#8d8985] truncate">{STUDIO.tagline}</p>
         </div>
       </div>
     </aside>
   );
 }
 
-// 1. OVERVIEW SCREEN
-function Overview({ setPage, activeEvent, guests, reviewCandidates, photos, onNewEvent, onOpenQr }) {
-  const reviewCount = reviewCandidates.length;
-  const matchedGuests = guests.filter(g => g.status === 'Matched' || g.status === 'Ready to send').length;
+// A page header on one of the studio's camera-and-film backgrounds.
+function PageBanner({ tone = 'light', title, subtitle, children }) {
+  const dark = tone === 'dark';
+  return (
+    <section
+      className={`relative overflow-hidden rounded-3xl bg-cover bg-center ${dark ? 'bg-[#1e1813] text-white' : 'bg-[#f3ece3] text-[#1e1813]'}`}
+      style={{ backgroundImage: `url(/backdrops/studio-${dark ? 'dark' : 'light'}.webp)` }}
+    >
+      <div className="relative flex min-h-[15rem] flex-col items-center justify-center px-6 py-10 text-center sm:min-h-[17rem]">
+        {title && <h1 className="display-font text-4xl leading-[1.05] sm:text-5xl">{title}</h1>}
+        {subtitle && (
+          <div className={`mt-3 text-sm ${dark ? 'text-[#e3ded9]' : 'text-[#5b524a]'}`}>{subtitle}</div>
+        )}
+        {children && <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>}
+      </div>
+    </section>
+  );
+}
 
+function eventThumb(event) {
+  return event.cover_url || backdropFor(STUDIO.backdrops?.landscape, event.id);
+}
+
+function formatEventDate(date) {
+  if (!date) return '';
+  const d = new Date(`${date}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// One event as a list row. `compact` drops the code and the delete button.
+function EventRow({ event, isActive, onSelect, onOpenQr, onUpload, onDelete, compact = false }) {
+  const [copied, setCopied] = useState(false);
+  const chapters = (event.categories || []).length;
+  const meta = [formatEventDate(event.date), event.place].filter(Boolean).join(', ');
+
+  const copyCode = () => {
+    navigator.clipboard?.writeText(event.access_code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div className={`flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:px-5 transition ${isActive ? 'bg-[#faf4ec]' : 'hover:bg-[#fcfaf8]'}`}>
+      <button onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+        <img src={eventThumb(event)} alt="" className="h-14 w-20 shrink-0 rounded-xl object-cover bg-[#ece2d5]" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="truncate font-semibold text-[#1e1813]">{event.name}</p>
+            {isActive && (
+              <span className="shrink-0 rounded-full bg-[#C6A15B]/20 px-2 py-0.5 text-[10px] font-bold text-[#7a5a22]">Active</span>
+            )}
+          </div>
+          <p className="mt-0.5 truncate text-xs text-[#86807b]">
+            {meta || 'No date set'}
+          </p>
+        </div>
+      </button>
+
+      <div className="flex items-center gap-5 text-xs text-[#6d6863] sm:w-auto">
+        <span><b className="text-[#1e1813]">{event.photosCount || 0}</b> photos</span>
+        <span><b className="text-[#1e1813]">{chapters}</b> chapters</span>
+        {!compact && event.access_code && (
+          <span className="hidden items-center gap-1.5 font-mono md:flex">
+            {event.access_code}
+            <button onClick={copyCode} title="Copy event code" className="text-[#8d8985] hover:text-[#4a3b32]">
+              {copied ? <Check size={12} className="text-[#a07b3c]" /> : <Copy size={12} />}
+            </button>
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button onClick={onOpenQr} title="Album link & QR" className="secondary-button !px-3 !py-2 text-xs">
+          <QrCode size={14} /> <span className="hidden lg:inline">Album link</span>
+        </button>
+        <button onClick={onUpload} title="Upload photos" className="secondary-button !px-3 !py-2 text-xs">
+          <FolderUp size={14} /> <span className="hidden lg:inline">Upload</span>
+        </button>
+        {!isActive && (
+          <button onClick={onSelect} className="secondary-button !px-3 !py-2 text-xs">Select</button>
+        )}
+        {!compact && (
+          <button onClick={onDelete} title="Delete event" className="rounded-xl p-2 text-[#9a8880] transition hover:bg-red-50 hover:text-red-600">
+            <Trash2 size={16} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 1. OVERVIEW SCREEN
+function Overview({ setPage, activeEvent, events, setActiveEvent, onNewEvent, onOpenQr, onNavigateToUpload }) {
+  const totalPhotos = events.reduce((n, e) => n + (e.photosCount || 0), 0);
   const metrics = [
-    { value: `${photos.length} photos`, label: 'In active event album', icon: ImagePlus, bg: '#e4f3e7', fg: '#277044' },
-    { value: guests.length.toString(), label: 'Guests registered with selfie', icon: Users, bg: '#e8eefb', fg: '#3b66b8' },
-    { value: reviewCount.toString(), label: 'Matches in studio review queue', icon: Sparkles, bg: '#fff0d7', fg: '#a56a13' },
-    { value: guests.length > 0 ? `${Math.round((matchedGuests / guests.length) * 100)}%` : '0%', label: 'Delivery readiness', icon: Send, bg: '#efe8fb', fg: '#7652a4' },
+    { value: events.length, label: 'Events', icon: Grid2X2 },
+    { value: totalPhotos.toLocaleString('en-IN'), label: 'Photos across all albums', icon: ImagePlus },
+    { value: activeEvent ? (activeEvent.photosCount || 0).toLocaleString('en-IN') : '0', label: activeEvent ? `Photos in ${activeEvent.name}` : 'Photos in active event', icon: BookImage },
+    { value: activeEvent ? (activeEvent.categories || []).length : 0, label: 'Chapters in active event', icon: Layers },
   ];
+  const meta = activeEvent ? [formatEventDate(activeEvent.date), activeEvent.place].filter(Boolean).join(', ') : '';
 
   return (
     <>
-      <section className="overflow-hidden rounded-3xl bg-[#243d2f] p-7 text-white shadow-xl shadow-emerald-950/10 sm:p-9 relative">
-        <div className="relative z-10 max-w-xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#c9e4ce]">
-            <Zap size={14} className="text-[#e2f790]" />
-            <span>AWS Rekognition AI Engine · 100% Accuracy Workflow</span>
-          </div>
-          {activeEvent ? (
-            <>
-              <h2 className="display-font mt-4 text-3xl leading-tight sm:text-4xl">
-                {activeEvent.name} is ready for client review.
-              </h2>
-              <p className="mt-3 max-w-md text-sm leading-6 text-[#d7e5da]">
-                {activeEvent.place}. High-confidence photos (≥85%) are auto-delivered; {reviewCount} medium-confidence matches are in your review queue.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button onClick={() => setPage('Match review')} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#24402f] hover:bg-stone-100 transition">
-                  Review {reviewCount} matches
-                </button>
-                <button onClick={() => setPage('Uploads')} className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/10 transition">
-                  Upload ceremony photos
-                </button>
-                <button onClick={onOpenQr} className="rounded-xl bg-[#345942] px-4 py-2.5 text-sm font-bold text-[#d2edd6] hover:bg-[#3d694e] transition flex items-center gap-2">
-                  <QrCode size={15} /> Event QR
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <h2 className="display-font mt-4 text-3xl leading-tight sm:text-4xl">
-                Welcome to DG Album Studio
-              </h2>
-              <p className="mt-3 max-w-md text-sm leading-6 text-[#d7e5da]">
-                Your workspace is ready. Click below to create your first wedding celebration, print table QR codes, and start uploading ceremony photos.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button onClick={onNewEvent} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#24402f] hover:bg-stone-100 transition flex items-center gap-2">
-                  <ImagePlus size={16} /> Create your first event
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-        <div className="absolute right-7 top-4 h-44 w-44 rounded-full border-[22px] border-[#d4e8a0]/15 pointer-events-none" />
-      </section>
+      <PageBanner
+        tone="dark"
+        title={activeEvent ? activeEvent.name : `Welcome to ${STUDIO.name}`}
+        subtitle={activeEvent ? meta || 'Active event' : 'Create an event, upload photos by chapter, then share one album link with the couple.'}
+      >
+        {activeEvent ? (
+          <>
+            <button onClick={() => onNavigateToUpload()} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#1e1813] transition hover:bg-stone-100 flex items-center gap-2">
+              <FolderUp size={15} /> Upload photos
+            </button>
+            <button onClick={onOpenQr} className="rounded-xl bg-[#C6A15B] px-4 py-2.5 text-sm font-bold text-[#1e1813] transition hover:bg-[#d4b273] flex items-center gap-2">
+              <QrCode size={15} /> Album link & QR
+            </button>
+            {activeEvent.share_slug && (
+              <button
+                onClick={() => window.open(`/e/${activeEvent.share_slug}`, '_blank', 'noopener')}
+                className="rounded-xl border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 flex items-center gap-2"
+              >
+                <ExternalLink size={15} /> Open client album
+              </button>
+            )}
+          </>
+        ) : (
+          <button onClick={onNewEvent} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#1e1813] transition hover:bg-stone-100 flex items-center gap-2">
+            <ImagePlus size={16} /> Create your first event
+          </button>
+        )}
+      </PageBanner>
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map(({ value, label, icon: Icon, bg, fg }, index) => (
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-            className="metric-card"
-            key={label}
-          >
-            <div className="flex justify-between">
-              <span className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: bg, color: fg }}>
-                <Icon size={19} />
-              </span>
-              <span className="text-xs font-semibold text-[#69a27c]">Active</span>
-            </div>
-            <p className="mt-5 text-2xl font-bold tracking-tight">{value}</p>
-            <p className="mt-1 text-xs text-[#77857c]">{label}</p>
-          </motion.div>
+        {metrics.map(({ value, label, icon: Icon }) => (
+          <div className="soft-card rounded-2xl p-5" key={label}>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f3ebe0] text-[#4a3b32]">
+              <Icon size={19} />
+            </span>
+            <p className="mt-4 text-2xl font-bold tracking-tight text-[#1e1813]">{value}</p>
+            <p className="mt-1 truncate text-xs text-[#827e7a]">{label}</p>
+          </div>
         ))}
       </section>
 
-      <section className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_.85fr]">
-        <div className="soft-card rounded-3xl p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-bold">Album readiness checklist</p>
-              <p className="mt-1 text-xs text-[#829087]">
-                {activeEvent ? `${activeEvent.name} · Delivery progress` : 'Create an event to view delivery status'}
-              </p>
-            </div>
-            {activeEvent && (
-              <button onClick={() => setPage('Delivery')} className="text-xs font-bold text-[#277044] hover:underline flex items-center gap-1">
-                Open delivery <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
-          <div className="mt-7 grid gap-4 sm:grid-cols-3">
-            {[
-              ['Photos uploaded', `${photos.length} photos`, photos.length > 0 ? 100 : 0],
-              ['Faces indexed (AWS)', `${photos.length} indexed`, photos.length > 0 ? 100 : 0],
-              ['Guest matches', `${matchedGuests} / ${guests.length}`, guests.length > 0 ? Math.round((matchedGuests / guests.length) * 100) : 0],
-            ].map(([title, amount, percent]) => (
-              <div key={title}>
-                <div className="flex justify-between text-xs">
-                  <span className="font-semibold">{title}</span>
-                  <span className="text-[#74847a]">{amount}</span>
-                </div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#eef1ec]">
-                  <div className="h-full rounded-full bg-[#43835a]" style={{ width: `${percent}%` }} />
-                </div>
-              </div>
+      <section className="soft-card mt-6 overflow-hidden rounded-3xl">
+        <div className="flex items-center justify-between px-5 pb-3 pt-5">
+          <h2 className="display-font text-2xl text-[#1e1813]">Recent events</h2>
+          <button onClick={() => setPage('Events')} className="flex items-center gap-1 text-xs font-bold text-[#4a3b32] hover:underline">
+            All events <ArrowRight size={13} />
+          </button>
+        </div>
+        {events.length ? (
+          <div className="divide-y divide-[#f1ece6] border-t border-[#f1ece6]">
+            {events.slice(0, 5).map((event) => (
+              <EventRow
+                key={event.id}
+                compact
+                event={event}
+                isActive={activeEvent?.id === event.id}
+                onSelect={() => setActiveEvent(event)}
+                onOpenQr={() => onOpenQr(event)}
+                onUpload={() => { setActiveEvent(event); onNavigateToUpload(); }}
+              />
             ))}
           </div>
-          <div className="mt-8 rounded-2xl border border-[#e7eee4] bg-[#fafcf8] p-4">
-            <div className="flex gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f8e8c7] text-[#9a6814]">
-                <Sparkles size={18} />
-              </span>
-              <p className="text-xs leading-5 text-[#607067]">
-                <b className="text-[#34463b]">Zero-mistake precision:</b> High-confidence matches (≥85%) go directly to guests. The remaining {reviewCount} uncertain matches wait in your review queue. Approve them before publishing to guarantee 100% accurate client delivery.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="soft-card rounded-3xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-bold">Recent guests</p>
-              <p className="mt-1 text-xs text-[#829087]">QR selfie registrations</p>
-            </div>
-            {guests.length > 0 && (
-              <button onClick={() => setPage('Guests')} className="text-xs font-bold text-[#277044] hover:underline">
-                View all
-              </button>
-            )}
-          </div>
-          {guests.length > 0 ? (
-            <div className="mt-5 space-y-3">
-              {guests.slice(0, 4).map((guest) => (
-                <div key={guest.id} className="flex items-center gap-3">
-                  <img
-                    src={mediaUrl(guest.selfieUrl || guest.selfie_path)}
-                    alt={guest.name}
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
-                    }}
-                    className="h-10 w-10 rounded-full object-cover border border-[#d6e2d4]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-[#1f3127] truncate">{guest.name}</p>
-                    <p className="truncate text-[11px] text-[#829087]">{guest.phone} · {guest.photosCount} photos</p>
-                  </div>
-                  <StatusBadge>{guest.status}</StatusBadge>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-8 text-center text-xs text-[#829087]">
-              No guests registered yet. When guests scan your event QR and upload their selfie, they appear here.
-            </div>
-          )}
-        </div>
+        ) : (
+          <p className="px-5 pb-8 pt-2 text-sm text-[#8d8985]">No events yet. Create one to get started.</p>
+        )}
       </section>
     </>
   );
@@ -326,188 +337,58 @@ function Overview({ setPage, activeEvent, guests, reviewCandidates, photos, onNe
 // 2. EVENTS SCREEN
 function EventsView({ events, activeEvent, setActiveEvent, onNewEvent, onOpenQr, onDeleteEvent, onNavigateToUpload }) {
   const [search, setSearch] = useState('');
-  const [copiedCode, setCopiedCode] = useState(null);
-
+  const q = search.toLowerCase();
   const filtered = events.filter(e =>
-    (e.name || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.place || '').toLowerCase().includes(search.toLowerCase()) ||
-    (e.access_code || '').toLowerCase().includes(search.toLowerCase())
+    (e.name || '').toLowerCase().includes(q) ||
+    (e.place || '').toLowerCase().includes(q) ||
+    (e.access_code || '').toLowerCase().includes(q)
   );
-
-  const handleCopyCode = (code) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
 
   return (
     <>
-      <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="tiny-label">Studio workspace</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f1e6] px-2 py-0.5 text-[10px] font-bold text-[#205c3b]">
-              <Shield size={10} /> Private Vault System
-            </span>
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Wedding Events & Folders</h1>
-          <p className="mt-1 text-sm text-[#718077]">
-            Each event operates as an isolated, protected vault with dedicated ceremony folders (Haldi, Mehendi, Shaadi, etc.).
-          </p>
-        </div>
-        <button onClick={onNewEvent} className="primary-button shadow-md shadow-emerald-900/10">
-          <ImagePlus size={17} /> Create event vault
+      <PageBanner
+        title="Events"
+        subtitle="Every wedding, its chapters and its client album link, in one place."
+      >
+        <button onClick={onNewEvent} className="primary-button shadow-md shadow-stone-900/10">
+          <ImagePlus size={17} /> Create event
         </button>
-      </header>
+      </PageBanner>
 
-      {/* Search and stats bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-4 mt-7 flex flex-wrap items-center justify-between gap-4">
         <div className="relative w-full sm:w-80">
-          <Search size={15} className="absolute left-3 top-3 text-[#829087]" />
+          <Search size={15} className="absolute left-3 top-3 text-[#8d8985]" />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="form-input !py-2.5 pl-9 shadow-sm"
-            placeholder="Search event, venue, or access code..."
+            className="form-input !py-2.5 !pl-9 shadow-sm"
+            placeholder="Search by name, venue or event code"
           />
         </div>
-        <div className="flex items-center gap-3 text-xs text-[#6e8074]">
-          <span className="font-bold text-[#1f3127]">{events.length}</span> Active Wedding Vaults
-        </div>
+        <p className="text-xs text-[#7c7772]"><b className="text-[#1e1813]">{events.length}</b> events</p>
       </div>
 
-      {/* Events Grid - Cards with Ceremony Folders Breakdown */}
       {filtered.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          {filtered.map(event => {
-            const isActive = activeEvent?.id === event.id || activeEvent?.event_id === event.id;
-            return (
-              <div
-                key={event.id || event.event_id}
-                className={`relative overflow-hidden rounded-3xl border bg-white p-6 shadow-sm transition duration-200 hover:shadow-md ${
-                  isActive
-                    ? 'border-[#205c3b] ring-2 ring-[#205c3b]/15 bg-[#fbfdfa]'
-                    : 'border-[#e2ebe0]'
-                }`}
-              >
-                {/* Event Card Header */}
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="grid h-12 w-12 place-items-center rounded-2xl text-sm font-bold shadow-sm"
-                      style={{ background: event.tone || '#e2ebdf', color: '#1f3e2d' }}
-                    >
-                      {(event.name || 'W').split(' ').map(w => w[0]).join('').replace('&', '').slice(0, 3)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-bold text-[#1c2e23]">{event.name}</h2>
-                        {isActive && (
-                          <span className="rounded-full bg-[#205c3b] px-2 py-0.5 text-[9px] font-bold text-white shadow-sm">
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#78897e]">{event.place} · {event.date}</p>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => onDeleteEvent(event.id || event.event_id)}
-                    title="Delete event"
-                    className="rounded-xl p-2 text-[#9a8880] hover:bg-red-50 hover:text-red-600 transition"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-
-                {/* Protective Security Bar */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#f5f8f3] px-3.5 py-2.5 text-xs border border-[#e4ece2]">
-                  <div className="flex items-center gap-1.5 font-mono font-bold text-[#205c3b]">
-                    <Lock size={12} />
-                    <span>Code: {event.access_code}</span>
-                    <button
-                      onClick={() => handleCopyCode(event.access_code)}
-                      className="ml-1 text-[#829087] hover:text-[#205c3b]"
-                      title="Copy access code"
-                    >
-                      {copiedCode === event.access_code ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#6b7c71]">
-                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>AWS Face AI Active</span>
-                  </div>
-                </div>
-
-                {/* Ceremony Folders Overview */}
-                <div className="mt-5">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#7e8f84]">Ceremony Folders</p>
-                    <span className="text-[11px] text-[#205c3b] font-bold">
-                      {event.photo_count || event.photosCount || 0} Total Photos
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {['Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Other'].map(cat => (
-                      <button
-                        key={cat}
-                        onClick={() => {
-                          setActiveEvent(event);
-                          if (onNavigateToUpload) onNavigateToUpload(cat);
-                        }}
-                        className="group flex items-center justify-between rounded-xl border border-[#e2eae0] bg-white px-2.5 py-2 text-left transition hover:border-[#205c3b] hover:bg-[#f2f7f0]"
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Folder size={13} className="text-[#3b6f4e] shrink-0 group-hover:scale-110 transition" />
-                          <span className="text-xs font-semibold text-[#293d31] truncate">{cat}</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="mt-5 pt-4 border-t border-[#edf2ec] flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    onClick={() => onOpenQr(event)}
-                    className="secondary-button !py-2 !px-3 text-xs flex items-center gap-1.5"
-                  >
-                    <QrCode size={14} /> Guest QR & Registration
-                  </button>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setActiveEvent(event);
-                        if (onNavigateToUpload) onNavigateToUpload('Haldi');
-                      }}
-                      className="secondary-button !py-2 !px-3 text-xs flex items-center gap-1.5"
-                    >
-                      <FolderUp size={14} /> Dump Photos
-                    </button>
-                    <button
-                      onClick={() => setActiveEvent(event)}
-                      className={`!py-2 !px-4 rounded-xl text-xs font-bold transition shadow-sm ${
-                        isActive
-                          ? 'bg-[#205c3b] text-white shadow-emerald-900/10'
-                          : 'border border-[#d5ded3] text-[#344d3f] hover:bg-[#edf2ea]'
-                      }`}
-                    >
-                      {isActive ? 'Active Vault' : 'Select'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="soft-card divide-y divide-[#f1ece6] overflow-hidden rounded-3xl">
+          {filtered.map(event => (
+            <EventRow
+              key={event.id || event.event_id}
+              event={event}
+              isActive={activeEvent?.id === event.id}
+              onSelect={() => setActiveEvent(event)}
+              onOpenQr={() => onOpenQr(event)}
+              onUpload={() => { setActiveEvent(event); onNavigateToUpload(); }}
+              onDelete={() => onDeleteEvent(event.id || event.event_id)}
+            />
+          ))}
         </div>
       ) : (
-        <div className="soft-card p-12 text-center rounded-3xl">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#edf4ec] text-[#205c3b]">
+        <div className="soft-card rounded-3xl p-12 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#f3f0ed] text-[#4a3b32]">
             <FolderArchive size={26} />
           </div>
-          <h3 className="display-font mt-4 text-xl font-bold text-[#1f3127]">No events found</h3>
-          <p className="mt-1 text-xs text-[#829087]">Create a new celebration vault to organize photos into ceremony folders.</p>
+          <h3 className="display-font mt-4 text-2xl text-[#1e1813]">{events.length ? 'No events match your search' : 'No events yet'}</h3>
+          <p className="mt-1 text-xs text-[#8d8985]">{events.length ? 'Try a different name, venue or code.' : 'Create an event to start uploading photos.'}</p>
         </div>
       )}
     </>
@@ -527,8 +408,8 @@ function GuestsView({ guests, onOpenGuestGallery }) {
       <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="tiny-label">Registered attendees</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Guest Registrations</h1>
-          <p className="mt-1 text-sm text-[#718077]">Guests who scanned the event QR code, consented, and uploaded their reference selfie.</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Guest Registrations</h1>
+          <p className="mt-1 text-sm text-[#7d7874]">Guests who scanned the event QR code, consented, and uploaded their reference selfie.</p>
         </div>
         {guests.length > 0 && (
           <div className="flex gap-2">
@@ -540,24 +421,24 @@ function GuestsView({ guests, onOpenGuestGallery }) {
       </header>
 
       <div className="soft-card overflow-hidden rounded-3xl">
-        <div className="flex flex-wrap justify-between gap-3 border-b border-[#edf0eb] p-5">
+        <div className="flex flex-wrap justify-between gap-3 border-b border-[#efeeec] p-5">
           <div className="relative w-full sm:w-72">
-            <Search size={16} className="absolute left-3 top-3 text-[#829087]" />
+            <Search size={16} className="absolute left-3 top-3 text-[#8d8985]" />
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="form-input pl-9"
+              className="form-input !pl-9"
               placeholder="Search by name or number..."
             />
           </div>
-          <span className="self-center text-xs text-[#829087] font-semibold">
+          <span className="self-center text-xs text-[#8d8985] font-semibold">
             Showing {visible.length} of {guests.length} guests
           </span>
         </div>
 
         {guests.length > 0 ? (
           <>
-            <div className="table-row grid-cols-[48px_1.2fr_1fr_.75fr_.65fr_auto] bg-[#fafcf9] text-[10px] font-bold uppercase tracking-wider text-[#829087]">
+            <div className="table-row grid-cols-[48px_1.2fr_1fr_.75fr_.65fr_auto] bg-[#fdfaf6] text-[10px] font-bold uppercase tracking-wider text-[#8d8985]">
               <span>Selfie</span>
               <span>Guest</span>
               <span>WhatsApp number</span>
@@ -566,7 +447,7 @@ function GuestsView({ guests, onOpenGuestGallery }) {
               <span>Actions</span>
             </div>
 
-            <div className="divide-y divide-[#edf0eb]">
+            <div className="divide-y divide-[#efeeec]">
               {visible.map(guest => (
                 <div className="table-row grid-cols-[48px_1.2fr_1fr_.75fr_.65fr_auto] items-center" key={guest.id}>
                   <img
@@ -576,14 +457,14 @@ function GuestsView({ guests, onOpenGuestGallery }) {
                       e.target.onerror = null;
                       e.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
                     }}
-                    className="h-10 w-10 rounded-full object-cover border border-[#d2ded0]"
+                    className="h-10 w-10 rounded-full object-cover border border-[#dbd7d3]"
                   />
                   <div>
-                    <p className="font-bold text-[#1e3127]">{guest.name}</p>
-                    <p className="text-[11px] text-[#829087]">Consented for AI matching</p>
+                    <p className="font-bold text-[#1e1813]">{guest.name}</p>
+                    <p className="text-[11px] text-[#8d8985]">Consented for AI matching</p>
                   </div>
-                  <span className="text-[#64746b] font-mono text-xs">{guest.phone}</span>
-                  <span className="font-semibold text-xs text-[#205c3b]">
+                  <span className="text-[#716c67] font-mono text-xs">{guest.phone}</span>
+                  <span className="font-semibold text-xs text-[#4a3b32]">
                     {(guest.photosCount ?? guest.matchedCount ?? guest.photos_count ?? 0)} photos matched
                   </span>
                   <StatusBadge>{guest.status}</StatusBadge>
@@ -599,11 +480,11 @@ function GuestsView({ guests, onOpenGuestGallery }) {
           </>
         ) : (
           <div className="p-12 text-center">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#f2f7f1] text-[#285d3e]">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#f6f4f2] text-[#524233]">
               <Users size={24} />
             </div>
-            <h3 className="display-font mt-4 text-xl font-bold text-[#1d2f24]">No guests registered yet</h3>
-            <p className="mt-1 text-xs text-[#829087] max-w-sm mx-auto">
+            <h3 className="display-font mt-4 text-xl font-bold text-[#1e1813]">No guests registered yet</h3>
+            <p className="mt-1 text-xs text-[#8d8985] max-w-sm mx-auto">
               Share the Event QR code with attendees or open &quot;Preview Guest QR Page&quot; from the top bar to test guest registration.
             </p>
           </div>
@@ -742,15 +623,15 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
       <header className="mb-7">
         <div className="flex items-center gap-2">
           <p className="tiny-label">Studio photo ingest</p>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f1e6] px-2 py-0.5 text-[10px] font-bold text-[#205c3b]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#efece8] px-2 py-0.5 text-[10px] font-bold text-[#4a3b32]">
             <Layers size={10} /> Folder Vault Mode
           </span>
         </div>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Ceremony Photo Ingest</h1>
-        <p className="mt-1 text-sm text-[#718077]">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Ceremony Photo Ingest</h1>
+        <p className="mt-1 text-sm text-[#7d7874]">
           {activeEvent ? (
             <>
-              Active Vault: <b className="text-[#205c3b]">{activeEvent.name}</b> (Code: <span className="font-mono">{activeEvent.access_code}</span>).
+              Active Vault: <b className="text-[#4a3b32]">{activeEvent.name}</b> (Code: <span className="font-mono">{activeEvent.access_code}</span>).
               Select a ceremony folder, then dump your high-res folders (up to 5,000 photos).
             </>
           ) : (
@@ -765,8 +646,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           <section className="soft-card rounded-3xl p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7e8f84]">1. Select Ceremony Folder</p>
-                <p className="text-xs text-[#829087]">Photos dumped will be organized and categorized into this folder</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681]">1. Select Ceremony Folder</p>
+                <p className="text-xs text-[#8d8985]">Photos dumped will be organized and categorized into this folder</p>
               </div>
               <button
                 onClick={loadFolders}
@@ -788,27 +669,27 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                     onClick={() => setCategory(cat)}
                     className={`group relative flex flex-col items-start rounded-2xl border p-3.5 text-left transition duration-200 ${
                       isSelected
-                        ? 'border-[#205c3b] bg-[#205c3b] text-white shadow-md shadow-emerald-900/10 ring-2 ring-[#205c3b]/20'
-                        : 'border-[#dfe7dd] bg-white text-[#526359] hover:border-[#b8caba] hover:bg-[#f6f9f4]'
+                        ? 'border-[#4a3b32] bg-[#4a3b32] text-white shadow-md shadow-stone-900/10 ring-2 ring-[#4a3b32]/20'
+                        : 'border-[#e6e2de] bg-white text-[#605a55] hover:border-[#c6c1bc] hover:bg-[#f8f6f5]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
                       <Folder
                         size={18}
                         className={`transition group-hover:scale-110 ${
-                          isSelected ? 'text-[#c2dfc9]' : 'text-[#3b6f4e]'
+                          isSelected ? 'text-[#d9d0c8]' : 'text-[#655545]'
                         }`}
                       />
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          isSelected ? 'bg-white/20 text-white' : 'bg-[#eef3ed] text-[#3d5c48]'
+                          isSelected ? 'bg-white/20 text-white' : 'bg-[#f2f0ee] text-[#564c43]'
                         }`}
                       >
                         {count}
                       </span>
                     </div>
                     <span className="mt-2.5 block text-xs font-bold truncate w-full">{cat}</span>
-                    <span className={`text-[10px] ${isSelected ? 'text-[#c2dfc9]' : 'text-[#829087]'}`}>
+                    <span className={`text-[10px] ${isSelected ? 'text-[#d9d0c8]' : 'text-[#8d8985]'}`}>
                       {count === 1 ? '1 photo' : `${count} photos`}
                     </span>
                   </button>
@@ -821,16 +702,16 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           <section className="soft-card rounded-3xl p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7e8f84]">2. Dump Photos or Full Folders</p>
-                <p className="text-xs text-[#829087]">
-                  Uploading to destination folder: <b className="text-[#205c3b]">{category}</b> · Powered by AWS Rekognition face indexing
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681]">2. Dump Photos or Full Folders</p>
+                <p className="text-xs text-[#8d8985]">
+                  Uploading to destination folder: <b className="text-[#4a3b32]">{category}</b> · Powered by AWS Rekognition face indexing
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => folderInputRef.current?.click()}
                   disabled={isUploading}
-                  className="secondary-button !py-2 !px-3 text-xs flex items-center gap-1.5 font-bold text-[#205c3b] border-[#205c3b]/30 hover:bg-[#edf5ec]"
+                  className="secondary-button !py-2 !px-3 text-xs flex items-center gap-1.5 font-bold text-[#4a3b32] border-[#4a3b32]/30 hover:bg-[#f4f0ed]"
                 >
                   <FolderPlus size={15} /> Dump Entire Folder
                 </button>
@@ -871,25 +752,25 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
               onClick={() => fileInputRef.current?.click()}
               className={`grid min-h-[220px] cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-8 text-center transition ${
                 dragOver
-                  ? 'border-[#205c3b] bg-[#eef7ed] scale-[0.99]'
-                  : 'border-[#bcd0bc] bg-[#f8fbf6] hover:border-[#6b9b76] hover:bg-[#f2f8f1]'
+                  ? 'border-[#4a3b32] bg-[#f5f2ee] scale-[0.99]'
+                  : 'border-[#ccc6c0] bg-[#faf8f7] hover:border-[#918375] hover:bg-[#f7f4f2]'
               }`}
             >
               <div>
-                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#dfeee0] text-[#2d7045] shadow-inner">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#ece6e1] text-[#634e3a] shadow-inner">
                   <FolderUp size={30} />
                 </div>
-                <h3 className="mt-4 text-base font-bold text-[#1f3127]">
+                <h3 className="mt-4 text-base font-bold text-[#1e1813]">
                   Drag and drop your ceremony folder here, or click to browse
                 </h3>
-                <p className="mt-1 text-xs text-[#829087] max-w-md mx-auto">
+                <p className="mt-1 text-xs text-[#8d8985] max-w-md mx-auto">
                   Supports bulk folders (e.g. 500 – 5,000 raw images). Automatically converted to high-precision JPEG for AWS Rekognition facial indexing.
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-3">
-                  <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#4e6456] border border-[#d2ded0]">
+                  <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#605952] border border-[#dbd7d3]">
                     Destination: {category} Folder
                   </span>
-                  <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#4e6456] border border-[#d2ded0]">
+                  <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#605952] border border-[#dbd7d3]">
                     High-Res JPEG · PNG · WebP
                   </span>
                 </div>
@@ -898,13 +779,13 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
 
             {/* Upload Queue Banner */}
             {selectedFiles.length > 0 && (
-              <div className="mt-6 rounded-2xl border border-[#dfe7dd] bg-[#fafcf9] p-5 shadow-sm">
+              <div className="mt-6 rounded-2xl border border-[#e6e2de] bg-[#fdfaf6] p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-bold text-[#20402e]">
+                    <p className="text-sm font-bold text-[#2a211a]">
                       {selectedFiles.length} photos staged for upload
                     </p>
-                    <p className="text-xs text-[#829087]">
+                    <p className="text-xs text-[#8d8985]">
                       Ready to dump into <b>{category}</b> folder for event <b>{activeEvent.name}</b>.
                     </p>
                   </div>
@@ -919,7 +800,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                     <button
                       onClick={handleStartUpload}
                       disabled={isUploading}
-                      className="primary-button !py-2 !px-4 text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-900/10"
+                      className="primary-button !py-2 !px-4 text-xs font-bold flex items-center gap-2 shadow-md shadow-stone-900/10"
                     >
                       <Sparkles size={14} className={isUploading ? 'animate-spin' : ''} />
                       {isUploading ? 'Uploading & Indexing with AWS...' : `Dump ${selectedFiles.length} photos into ${category}`}
@@ -928,18 +809,18 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                 </div>
 
                 {isUploading && (
-                  <div className="mt-4 pt-4 border-t border-[#e2eae0]">
-                    <div className="flex justify-between text-xs font-semibold text-[#546a5b] mb-1.5">
+                  <div className="mt-4 pt-4 border-t border-[#e8e5e2]">
+                    <div className="flex justify-between text-xs font-semibold text-[#665f58] mb-1.5">
                       <span className="truncate max-w-sm">Indexing: {currentFileName || 'Processing batch...'}</span>
-                      <span className="font-bold text-[#205c3b]">{uploadProgress}% complete</span>
+                      <span className="font-bold text-[#4a3b32]">{uploadProgress}% complete</span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e3eae1]">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e9e5e2]">
                       <div
-                        className="h-full rounded-full bg-[#286443] transition-all duration-300"
+                        className="h-full rounded-full bg-[#5a4637] transition-all duration-300"
                         style={{ width: `${uploadProgress}%` }}
                       />
                     </div>
-                    <p className="mt-2 text-right text-[11px] text-[#718578]">
+                    <p className="mt-2 text-right text-[11px] text-[#817b75]">
                       Concurrent AWS facial matching running in background. High-confidence matches (≥85%) will be delivered instantly to registered guests.
                     </p>
                   </div>
@@ -953,20 +834,20 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
             <section className="soft-card rounded-3xl p-6 sm:p-7">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-[#1e3127] flex items-center gap-2">
-                    <Folder size={18} className="text-[#205c3b]" />
+                  <h3 className="text-base font-bold text-[#1e1813] flex items-center gap-2">
+                    <Folder size={18} className="text-[#4a3b32]" />
                     {category} Folder Vault
-                    <span className="rounded-full bg-[#e8f1e6] px-2 py-0.5 text-xs font-bold text-[#205c3b]">
+                    <span className="rounded-full bg-[#efece8] px-2 py-0.5 text-xs font-bold text-[#4a3b32]">
                       {activeFolder.count} photos
                     </span>
                   </h3>
-                  <p className="text-xs text-[#829087]">Existing ceremony photographs archived in this vault</p>
+                  <p className="text-xs text-[#8d8985]">Existing ceremony photographs archived in this vault</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
                 {activeFolder.photos.map((p) => (
-                  <div key={p.photo_id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#e1e9df] bg-[#f0f4ef]">
+                  <div key={p.photo_id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#e7e4e1] bg-[#f3f2f0]">
                     <img
                       src={mediaUrl(p.file_path)}
                       alt="Ceremony photo"
@@ -992,7 +873,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
         </div>
       ) : (
         <div className="soft-card p-12 text-center rounded-3xl">
-          <p className="text-[#829087] text-sm">Please create or select an event first to start uploading photos.</p>
+          <p className="text-[#8d8985] text-sm">Please create or select an event first to start uploading photos.</p>
         </div>
       )}
     </>
@@ -1007,11 +888,11 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
   if (!current || candidates.length === 0) {
     return (
       <div className="soft-card mx-auto max-w-xl rounded-3xl p-12 text-center my-10">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#e2f3e6] text-[#24673d]">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#f0eae5] text-[#5a4631]">
           <Check size={32} />
         </div>
-        <h2 className="display-font mt-6 text-2xl font-bold text-[#1c2e23]">All matches reviewed!</h2>
-        <p className="mt-2 text-sm text-[#738379] leading-6">
+        <h2 className="display-font mt-6 text-2xl font-bold text-[#1e1813]">All matches reviewed!</h2>
+        <p className="mt-2 text-sm text-[#807b76] leading-6">
           Your review queue is clear. When guests register and photos are uploaded, any uncertain matches (60%-84.9%) will appear here for 1-click confirmation.
         </p>
       </div>
@@ -1039,8 +920,8 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
       <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="tiny-label">Human-in-the-loop accuracy</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Face Match Review</h1>
-          <p className="mt-1 text-sm text-[#718077]">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Face Match Review</h1>
+          <p className="mt-1 text-sm text-[#7d7874]">
             Compare the guest’s registration selfie with the candidate photo. Only approve if you are confident it is them.
           </p>
         </div>
@@ -1051,9 +932,9 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
 
       <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr]">
         <section className="soft-card rounded-3xl p-5">
-          <div className="flex items-center justify-between border-b border-[#edf0eb] pb-4">
-            <p className="font-bold text-[#1e3127]">Review queue</p>
-            <span className="text-xs text-[#829087]">Select guest</span>
+          <div className="flex items-center justify-between border-b border-[#efeeec] pb-4">
+            <p className="font-bold text-[#1e1813]">Review queue</p>
+            <span className="text-xs text-[#8d8985]">Select guest</span>
           </div>
           <div className="mt-4 space-y-2">
             {candidates.map((cand, idx) => (
@@ -1061,17 +942,17 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
                 key={cand.matchId}
                 onClick={() => setCurrentIndex(idx)}
                 className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left transition ${
-                  idx === currentIndex ? 'bg-[#edf4eb] border border-[#bcd2bf]' : 'hover:bg-[#f6f9f4]'
+                  idx === currentIndex ? 'bg-[#f3f0ec] border border-[#cec7c0]' : 'hover:bg-[#f8f6f5]'
                 }`}
               >
                 <img
                   src={cand.guestSelfie}
                   alt={cand.guestName}
-                  className="h-10 w-10 rounded-full object-cover border border-[#c8d8c6]"
+                  className="h-10 w-10 rounded-full object-cover border border-[#d4cfca]"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#1f3127] truncate">{cand.guestName}</p>
-                  <p className="text-[11px] text-[#829087]">{cand.category} · {cand.similarity}% sim</p>
+                  <p className="text-xs font-bold text-[#1e1813] truncate">{cand.guestName}</p>
+                  <p className="text-[11px] text-[#8d8985]">{cand.category} · {cand.similarity}% sim</p>
                 </div>
                 <span className="text-xs font-bold text-[#a06a14]">{cand.similarity}%</span>
               </button>
@@ -1080,10 +961,10 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
         </section>
 
         <section className="soft-card rounded-3xl p-6 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0eb] pb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeeec] pb-5">
             <div>
-              <p className="text-lg font-bold text-[#1d2f24]">{current.guestName}</p>
-              <p className="text-xs text-[#829087]">{current.guestPhone} · Category: <span className="font-semibold text-[#205c3b]">{current.category}</span></p>
+              <p className="text-lg font-bold text-[#1e1813]">{current.guestName}</p>
+              <p className="text-xs text-[#8d8985]">{current.guestPhone} · Category: <span className="font-semibold text-[#4a3b32]">{current.category}</span></p>
             </div>
             <StatusBadge>Needs review</StatusBadge>
           </div>
@@ -1091,7 +972,7 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
           <div className="mt-6 grid gap-6 sm:grid-cols-[.8fr_1.2fr]">
             <div>
               <p className="tiny-label mb-2">Registration selfie</p>
-              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-[#d2ded0] shadow-sm">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-[#dbd7d3] shadow-sm">
                 <img
                   src={current.guestSelfie}
                   alt="Registration selfie"
@@ -1105,13 +986,13 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
 
             <div>
               <p className="tiny-label mb-2">Candidate photograph</p>
-              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-[#43835a] shadow-md">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-[#766350] shadow-md">
                 <img
                   src={current.photoUrl}
                   alt="Candidate photo"
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute top-3 right-3 rounded-lg bg-[#205c3b] px-2.5 py-1 text-xs font-bold text-white shadow-lg">
+                <div className="absolute top-3 right-3 rounded-lg bg-[#4a3b32] px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                   {current.similarity}% match
                 </div>
                 <div className="absolute bottom-2 left-2 right-2 rounded-lg bg-black/65 p-2 text-white text-[11px] backdrop-blur flex justify-between">
@@ -1122,7 +1003,7 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-[#edf0eb] pt-6">
+          <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-[#efeeec] pt-6">
             <button onClick={handleApproveCurrent} className="primary-button">
               <Check size={17} /> Approve & add to album
             </button>
@@ -1131,7 +1012,7 @@ function MatchReviewView({ candidates, onApprove, onReject, onShowToast }) {
             </button>
             <button
               onClick={() => setCurrentIndex((currentIndex + 1) % candidates.length)}
-              className="ml-auto text-xs font-semibold text-[#718077] hover:text-[#205c3b]"
+              className="ml-auto text-xs font-semibold text-[#7d7874] hover:text-[#4a3b32]"
             >
               Skip for now →
             </button>
@@ -1166,8 +1047,8 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
     <>
       <header className="mb-7">
         <p className="tiny-label">Delivery orchestration</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1c2d24] sm:text-3xl">Delivery & Publishing</h1>
-        <p className="mt-1 text-sm text-[#718077]">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Delivery & Publishing</h1>
+        <p className="mt-1 text-sm text-[#7d7874]">
           Every guest receives a personalized, private album link containing only their photographs.
         </p>
       </header>
@@ -1176,12 +1057,12 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
         <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
           <section className="soft-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e4f3e7] text-[#2b7446]">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f1ece6] text-[#65503a]">
                 <ShieldCheck size={24} />
               </span>
               <div>
-                <p className="font-bold text-[#1f3127] text-lg">{activeEvent.name} · Guest Delivery</p>
-                <p className="text-xs text-[#829087]">Private gallery links expire securely after 60 days.</p>
+                <p className="font-bold text-[#1e1813] text-lg">{activeEvent.name} · Guest Delivery</p>
+                <p className="text-xs text-[#8d8985]">Private gallery links expire securely after 60 days.</p>
               </div>
             </div>
 
@@ -1191,23 +1072,23 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
                 [readyCount.toString(), 'Verified & ready'],
                 [pendingCount.toString(), 'Excluded / Pending'],
               ].map(([num, label]) => (
-                <div className="rounded-2xl bg-[#f6f8f4] p-4 text-center border border-[#e5ece2]" key={label}>
-                  <p className="text-2xl font-bold text-[#1f3127]">{num}</p>
-                  <p className="mt-1 text-xs text-[#829087] font-medium">{label}</p>
+                <div className="rounded-2xl bg-[#f7f6f5] p-4 text-center border border-[#eae7e4]" key={label}>
+                  <p className="text-2xl font-bold text-[#1e1813]">{num}</p>
+                  <p className="mt-1 text-xs text-[#8d8985] font-medium">{label}</p>
                 </div>
               ))}
             </div>
 
-            <div className="mt-7 rounded-2xl border border-[#e4ebe2] bg-[#fafcf9] p-5">
+            <div className="mt-7 rounded-2xl border border-[#eae6e3] bg-[#fdfaf6] p-5">
               <p className="tiny-label">WhatsApp message template preview</p>
-              <div className="mt-3 rounded-xl bg-white p-4 shadow-sm border border-[#e9eee6] text-sm text-[#3b4c40] leading-6 font-sans">
+              <div className="mt-3 rounded-xl bg-white p-4 shadow-sm border border-[#edeae7] text-sm text-[#49443e] leading-6 font-sans">
                 <p>
                   Dear <b>{'{{guest_name}}'}</b>, your celebration photographs from <b>{activeEvent.name}</b> at {activeEvent.place} are ready to view!
                 </p>
-                <p className="mt-2 text-xs text-[#718077]">
+                <p className="mt-2 text-xs text-[#7d7874]">
                   We used AI facial matching so you receive your personal moments from Haldi, Mehendi, Sangeet, and Shaadi.
                 </p>
-                <div className="mt-4 inline-block rounded-xl bg-[#205c3b] px-4 py-2 text-xs font-bold text-white">
+                <div className="mt-4 inline-block rounded-xl bg-[#4a3b32] px-4 py-2 text-xs font-bold text-white">
                   View My Private Wedding Album →
                 </div>
               </div>
@@ -1215,8 +1096,8 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
           </section>
 
           <aside className="soft-card rounded-3xl p-6 sm:p-7">
-            <p className="font-bold text-[#1e3127]">Ready to publish?</p>
-            <p className="mt-2 text-sm leading-6 text-[#718077]">
+            <p className="font-bold text-[#1e1813]">Ready to publish?</p>
+            <p className="mt-2 text-sm leading-6 text-[#7d7874]">
               Publishing activates private gallery links for registered guests who have approved face matches.
             </p>
 
@@ -1245,7 +1126,7 @@ function DeliveryView({ activeEvent, guests, reviewCandidates, onShowToast }) {
         </div>
       ) : (
         <div className="soft-card p-12 text-center rounded-3xl">
-          <p className="text-[#829087] text-sm">Please create an event to view delivery status.</p>
+          <p className="text-[#8d8985] text-sm">Please create an event to view delivery status.</p>
         </div>
       )}
     </>
@@ -1309,8 +1190,8 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
   const confirmedCount = registeredGuest?.matchedCount ?? registeredGuest?.photosCount ?? 0;
 
   const content = (
-    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl mx-auto border border-[#e3ebe1]">
-      <div className="bg-[#213f2f] p-7 text-white relative">
+    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl mx-auto border border-[#e9e6e2]">
+      <div className="bg-[#393027] p-7 text-white relative">
         {onClose && (
           <button
             onClick={onClose}
@@ -1320,18 +1201,18 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
           </button>
         )}
         <Logo />
-        <p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-[#bddec5]">You’re invited</p>
+        <p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-[#d7cec4]">You’re invited</p>
         <h2 className="display-font mt-1 text-2xl font-bold">{activeEvent ? activeEvent.name : 'Wedding Celebration'}</h2>
-        <p className="mt-2 text-xs leading-5 text-[#d3e1d6]">{activeEvent ? activeEvent.place : 'Guest Photo Onboarding'}</p>
+        <p className="mt-2 text-xs leading-5 text-[#dfdad5]">{activeEvent ? activeEvent.place : 'Guest Photo Onboarding'}</p>
       </div>
 
       {!submitted ? (
         <form onSubmit={handleSubmit} className="space-y-4 p-6 sm:p-7">
-          <p className="text-xs text-[#627368] leading-5">
+          <p className="text-xs text-[#706a65] leading-5">
             Upload a clear selfie once, and our AI will automatically find your photos from the celebration.
           </p>
 
-          <label className="block text-xs font-bold text-[#1f3127]">
+          <label className="block text-xs font-bold text-[#1e1813]">
             Your full name
             <input
               value={name}
@@ -1342,7 +1223,7 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
             />
           </label>
 
-          <label className="block text-xs font-bold text-[#1f3127]">
+          <label className="block text-xs font-bold text-[#1e1813]">
             WhatsApp number
             <input
               value={phone}
@@ -1354,8 +1235,8 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
           </label>
 
           <div>
-            <p className="text-xs font-bold text-[#1f3127]">Your reference selfie</p>
-            <label className="mt-1.5 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-[#bcd0bc] bg-[#f6faf5] p-3.5 hover:bg-[#eef5ed] transition">
+            <p className="text-xs font-bold text-[#1e1813]">Your reference selfie</p>
+            <label className="mt-1.5 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-[#ccc6c0] bg-[#f9f8f6] p-3.5 hover:bg-[#f4f1ee] transition">
               <input
                 type="file"
                 accept="image/*"
@@ -1364,27 +1245,27 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
                 className="hidden"
               />
               {selfiePreview ? (
-                <img src={selfiePreview} alt="Selfie" className="h-16 w-16 rounded-xl object-cover border-2 border-[#205c3b]" />
+                <img src={selfiePreview} alt="Selfie" className="h-16 w-16 rounded-xl object-cover border-2 border-[#4a3b32]" />
               ) : (
-                <span className="grid h-14 w-14 place-items-center rounded-xl bg-[#e1eee2] text-[#286443]">
+                <span className="grid h-14 w-14 place-items-center rounded-xl bg-[#ece8e3] text-[#5a4637]">
                   <ImagePlus size={24} />
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-[#20402e]">
+                <p className="text-xs font-bold text-[#2a211a]">
                   {selfiePreview ? 'Change selfie' : 'Take or upload selfie'}
                 </p>
-                <p className="text-[10px] text-[#829087]">A clear front-facing picture works best</p>
+                <p className="text-[10px] text-[#8d8985]">A clear front-facing picture works best</p>
               </div>
             </label>
           </div>
 
-          <label className="flex items-start gap-2 text-xs leading-5 text-[#607067]">
+          <label className="flex items-start gap-2 text-xs leading-5 text-[#6d6863]">
             <input
               type="checkbox"
               checked={consented}
               onChange={e => setConsented(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-[#286443]"
+              className="mt-1 h-4 w-4 accent-[#5a4637]"
             />
             <span>I consent to using my selfie to find my celebration photos and receive my private gallery link.</span>
           </label>
@@ -1399,29 +1280,29 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
         </form>
       ) : (
         <div className="p-7 text-center">
-          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#e3f4e7] text-[#256c3f]">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#f1ece6] text-[#5e4833]">
             <Check size={32} />
           </div>
-          <h3 className="display-font mt-4 text-2xl font-bold text-[#1d2f24]">You’re registered, {name}!</h3>
+          <h3 className="display-font mt-4 text-2xl font-bold text-[#1e1813]">You’re registered, {name}!</h3>
           
           {selfiePreview && (
             <div className="mt-3 flex justify-center">
               <img
                 src={selfiePreview}
                 alt={name}
-                className="h-20 w-20 rounded-2xl object-cover border-2 border-[#205c3b] shadow-md"
+                className="h-20 w-20 rounded-2xl object-cover border-2 border-[#4a3b32] shadow-md"
               />
             </div>
           )}
 
-          <p className="mt-3 text-xs leading-5 text-[#738479]">
+          <p className="mt-3 text-xs leading-5 text-[#817c76]">
             Your reference selfie is active for <b>{activeEvent?.name || 'this celebration'}</b>.
           </p>
 
           {confirmedCount > 0 ? (
-            <div className="mt-5 rounded-2xl bg-[#edf5ed] p-4 border border-[#cbe2ce] text-left">
-              <p className="text-sm font-bold text-[#205c3b]">🎉 {confirmedCount} photos found of you!</p>
-              <p className="text-xs text-[#52735d] mt-1">AWS Rekognition facial match is confirmed.</p>
+            <div className="mt-5 rounded-2xl bg-[#f4f1ee] p-4 border border-[#ddd6d0] text-left">
+              <p className="text-sm font-bold text-[#4a3b32]">🎉 {confirmedCount} photos found of you!</p>
+              <p className="text-xs text-[#6c6259] mt-1">AWS Rekognition facial match is confirmed.</p>
               <button
                 onClick={() => setShowMyAlbum(true)}
                 className="primary-button w-full mt-3 !py-3 flex items-center justify-center gap-2"
@@ -1430,9 +1311,9 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
               </button>
             </div>
           ) : (
-            <div className="mt-5 rounded-2xl bg-[#f7faf6] p-4 border border-[#e1eade] text-left">
-              <p className="text-xs font-bold text-[#1f3127]">Photos in progress</p>
-              <p className="text-xs text-[#718077] mt-1 leading-5">
+            <div className="mt-5 rounded-2xl bg-[#f9f8f7] p-4 border border-[#e8e4e0] text-left">
+              <p className="text-xs font-bold text-[#1e1813]">Photos in progress</p>
+              <p className="text-xs text-[#7d7874] mt-1 leading-5">
                 The photographer is uploading and indexing celebration photos. As soon as photos with you are published, they will show up here.
               </p>
               <button
@@ -1467,23 +1348,23 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
 
   if (isStandalone) {
     return (
-      <div className="min-h-screen bg-[#f3f5ee] flex flex-col items-center justify-center p-4 py-8">
+      <div className="min-h-screen bg-[#f7f1e8] flex flex-col items-center justify-center p-4 py-8">
         <div className="w-full max-w-md mb-4 flex justify-between items-center px-1">
-          <span className="text-xs font-bold text-[#205c3b] flex items-center gap-1.5">
+          <span className="text-xs font-bold text-[#4a3b32] flex items-center gap-1.5">
             ✨ {activeEvent?.name || 'Wedding Celebration'}
           </span>
-          <span className="text-[10px] uppercase font-bold tracking-wider text-[#829087] bg-white/80 px-2.5 py-1 rounded-full border border-[#e1e8df]">
+          <span className="text-[10px] uppercase font-bold tracking-wider text-[#8d8985] bg-white/80 px-2.5 py-1 rounded-full border border-[#e7e3e0]">
             🔒 Guest Portal
           </span>
         </div>
         {content}
         <div className="mt-6 text-center">
-          <p className="text-[11px] text-[#93a197]">
-            DG Album · Private AI Face Recognition Photo Portal
+          <p className="text-[11px] text-[#9e9a96]">
+            Shoot @ Sight · Private wedding albums
           </p>
           <a
             href={window.location.origin}
-            className="text-[10px] text-[#93a197] hover:text-[#205c3b] underline mt-1 inline-block"
+            className="text-[10px] text-[#9e9a96] hover:text-[#4a3b32] underline mt-1 inline-block"
           >
             Studio owner login
           </a>
@@ -1502,60 +1383,25 @@ function GuestRegistrationScreen({ activeEvent, onClose, onRegisterGuest, isStan
 // 8. 100% SCANNABLE EVENT QR CODE MODAL
 function EventQrModal({ event, onClose }) {
   if (!event) return null;
-  const registrationUrl = `${window.location.origin}/register?event_code=${event.access_code}`;
-  // High-contrast, scannable QR Code image generated from registration URL
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(registrationUrl)}`;
-
+  // The QR and link open the client album: every photo of the event,
+  // in category order. No form, no sign-up.
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm p-4 flex items-center justify-center">
-      <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl text-center">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm p-4 flex items-center justify-center" onClick={onClose}>
+      <div className="relative w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200"
+          aria-label="Close"
+          className="absolute -right-2 -top-2 z-10 grid h-9 w-9 place-items-center rounded-full bg-white text-stone-700 shadow hover:bg-stone-100"
         >
           <X size={15} />
         </button>
-
-        <p className="tiny-label">Guest registration QR</p>
-        <h3 className="display-font mt-2 text-2xl font-bold text-[#1f3127]">{event.name}</h3>
-        <p className="text-xs text-[#829087] mt-0.5">{event.place}</p>
-
-        {/* 100% Real Scannable QR Code */}
-        <div className="mx-auto my-5 grid place-items-center rounded-3xl border-4 border-[#205c3b] bg-white p-4 shadow-lg">
-          <img
-            src={qrImageUrl}
-            alt={`QR Code for ${event.name}`}
-            className="h-56 w-56 object-contain rounded-lg"
-          />
-          <p className="mt-2 text-[10px] font-bold text-[#205c3b] tracking-wider uppercase">
-            Scan with any phone camera
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-[#f5f8f4] p-3 text-xs mb-4">
-          <span className="block text-[#829087]">Event Access Code</span>
-          <span className="font-mono text-base font-bold text-[#205c3b]">{event.access_code}</span>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <a
-            href={registrationUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="primary-button w-full text-xs flex items-center justify-center gap-1.5"
-          >
-            <ExternalLink size={14} /> Open Guest Registration Page
-          </a>
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(registrationUrl);
-              alert('Registration link copied to clipboard:\n' + registrationUrl);
-            }}
-            className="secondary-button w-full text-xs flex items-center justify-center gap-1.5"
-          >
-            <Copy size={14} /> Copy link for WhatsApp
-          </button>
-        </div>
+        {event.share_slug ? (
+          <ShareCard event={event} />
+        ) : (
+          <div className="rounded-3xl bg-white p-6 text-sm text-[#7d7874]">
+            This event has no client link yet. Run <code>alembic upgrade head</code> in the backend, then refresh.
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1630,35 +1476,35 @@ function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false })
     : confirmedPhotos.filter(p => p.category === activeCategory);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#f6f7f2] p-4 sm:p-8">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#faf6f0] p-4 sm:p-8">
       <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between pb-6 border-b border-[#e1e8df]">
+        <div className="flex items-center justify-between pb-6 border-b border-[#e7e3e0]">
           <button onClick={onClose} className="secondary-button text-xs flex items-center gap-1.5">
             <ArrowRight className="rotate-180" size={14} /> {isGuestView ? 'Back to my registration' : 'Back to studio'}
           </button>
           <div className="text-right">
-            <span className="text-xs text-[#829087]">Private gallery view</span>
-            <p className="text-xs font-bold text-[#205c3b]">{guest.name}</p>
+            <span className="text-xs text-[#8d8985]">Private gallery view</span>
+            <p className="text-xs font-bold text-[#4a3b32]">{guest.name}</p>
           </div>
         </div>
 
-        <div className="my-8 rounded-3xl bg-[#203f2e] p-8 text-white relative overflow-hidden">
+        <div className="my-8 rounded-3xl bg-[#393026] p-8 text-white relative overflow-hidden">
           <div className="relative z-10">
-            <p className="tiny-label text-[#c2dfc9]">Private Guest Album · 100% Verified Moments</p>
+            <p className="tiny-label text-[#d9d0c8]">Private Guest Album · 100% Verified Moments</p>
             <h1 className="display-font mt-2 text-3xl font-bold sm:text-4xl">{activeEvent?.name}</h1>
-            <p className="mt-2 text-sm text-[#d4e5da]">
+            <p className="mt-2 text-sm text-[#e2dcd7]">
               Curated photos for <b>{guest.name}</b> ({confirmedPhotos.length} photos) · {activeEvent?.place}
             </p>
             <button
               onClick={handleRematch}
               disabled={isRematching}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-white hover:text-[#205c3b] transition disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-white hover:text-[#4a3b32] transition disabled:opacity-50"
             >
               <Sparkles size={13} className={isRematching ? 'animate-spin' : ''} />
               {isRematching ? 'Analyzing faces with AWS Rekognition...' : 'Re-scan with AWS AI'}
             </button>
           </div>
-          <div className="absolute right-6 top-4 h-36 w-36 rounded-full border-[18px] border-[#d8eab6]/15" />
+          <div className="absolute right-6 top-4 h-36 w-36 rounded-full border-[18px] border-[#e0d0c0]/15" />
         </div>
 
         {/* Category filter tabs */}
@@ -1669,8 +1515,8 @@ function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false })
               onClick={() => setActiveCategory(cat)}
               className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
                 activeCategory === cat
-                  ? 'bg-[#205c3b] text-white shadow-sm'
-                  : 'bg-white border border-[#dfe7dd] text-[#607067] hover:bg-[#edf2ea]'
+                  ? 'bg-[#4a3b32] text-white shadow-sm'
+                  : 'bg-white border border-[#e6e2de] text-[#6d6863] hover:bg-[#f1eeeb]'
               }`}
             >
               {cat}
@@ -1682,7 +1528,7 @@ function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false })
         {filteredPhotos.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
             {filteredPhotos.map(photo => (
-              <div key={photo.id} className="group relative overflow-hidden rounded-2xl bg-white shadow-sm border border-[#e4ebe2]">
+              <div key={photo.id} className="group relative overflow-hidden rounded-2xl bg-white shadow-sm border border-[#eae6e3]">
                 <img
                   src={photo.url}
                   alt={photo.category}
@@ -1696,7 +1542,7 @@ function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false })
                     target="_blank"
                     rel="noreferrer"
                     download={`wedding_${photo.category}_${photo.id}.jpg`}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold backdrop-blur hover:bg-white hover:text-[#205c3b] transition w-fit"
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold backdrop-blur hover:bg-white hover:text-[#4a3b32] transition w-fit"
                   >
                     <Download size={13} /> Download high-res
                   </a>
@@ -1705,7 +1551,7 @@ function GuestGalleryModal({ guest, activeEvent, onClose, isGuestView = false })
             ))}
           </div>
         ) : (
-          <div className="soft-card rounded-2xl p-12 text-center text-[#728377] text-sm">
+          <div className="soft-card rounded-2xl p-12 text-center text-[#807a75] text-sm">
             {isLoading
               ? 'Analyzing faces with AWS Rekognition...'
               : `No confirmed photographs found under "${activeCategory}" for ${guest.name}. When the photographer uploads photos containing ${guest.name}, they will appear here automatically.`}
@@ -2001,32 +1847,35 @@ export default function App() {
 
       <div className="min-h-screen pl-0 lg:pl-[244px]">
         {/* Top Header */}
-        <div className="flex h-[72px] items-center justify-between border-b border-[#e1e8df] bg-white/75 px-5 backdrop-blur lg:px-9 sticky top-0 z-10">
+        <div className="flex h-[72px] items-center justify-between border-b border-[#e7e3e0] bg-white/75 px-5 backdrop-blur lg:px-9 sticky top-0 z-10">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setMobileMenu(!mobileMenu)}
-              className="rounded-lg p-2 text-[#496054] lg:hidden"
+              className="rounded-lg p-2 text-[#5b544e] lg:hidden"
             >
               <Menu size={20} />
             </button>
             <div className="desktop-top-search relative w-72">
-              <Search size={16} className="absolute left-3 top-3 text-[#87938a]" />
+              <Search size={16} className="absolute left-3 top-3 text-[#918d89]" />
               <input
-                className="form-input !py-2.5 pl-9"
-                placeholder="Search guests, events, photos..."
+                className="form-input !py-2.5 !pl-9"
+                placeholder="Search events..."
               />
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setShowGuestRegModal(true)}
-              className="rounded-xl border border-[#cbe0cf] bg-[#f0f7f1] px-3.5 py-2 text-xs font-bold text-[#205c3b] hover:bg-[#e4efe5] transition flex items-center gap-1.5"
+              onClick={() => {
+                if (activeEvent?.share_slug) window.open(`/e/${activeEvent.share_slug}`, '_blank', 'noopener');
+                else showToast('Select an event first to open its client album.');
+              }}
+              className="rounded-xl border border-[#dcd5cf] bg-[#f6f3f1] px-3.5 py-2 text-xs font-bold text-[#4a3b32] hover:bg-[#edeae6] transition flex items-center gap-1.5"
             >
-              <QrCode size={14} /> Preview Guest QR Page
+              <ExternalLink size={14} /> Open client album
             </button>
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-[#d7ebd9] text-[11px] font-bold text-[#1f5c3a]" title="Shoot at Sight Studio">
-              SS
+            <div className="grid h-10 w-10 place-items-center rounded-full bg-white p-1 ring-1 ring-[#C6A15B]/40" title={STUDIO.name}>
+              <img src={STUDIO.logo} alt={STUDIO.name} className="max-h-full max-w-full object-contain" />
             </div>
           </div>
         </div>
@@ -2038,7 +1887,7 @@ export default function App() {
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -30 }}
-              className="fixed inset-y-0 left-0 z-50 w-72 bg-[#fbfcf9] p-5 shadow-2xl lg:hidden"
+              className="fixed inset-y-0 left-0 z-50 w-72 bg-[#fdf8f3] p-5 shadow-2xl lg:hidden"
             >
               <div className="flex justify-between items-center">
                 <Logo />
@@ -2071,11 +1920,14 @@ export default function App() {
             <Overview
               setPage={setPage}
               activeEvent={activeEvent}
-              guests={guests}
-              reviewCandidates={reviewCandidates}
-              photos={photos}
+              events={events}
+              setActiveEvent={setActiveEvent}
               onNewEvent={() => setShowNewEventModal(true)}
-              onOpenQr={() => setShowQrModal(activeEvent)}
+              onOpenQr={(ev) => setShowQrModal(ev && ev.id ? ev : activeEvent)}
+              onNavigateToUpload={(cat) => {
+                if (cat) setUploadCategory(cat);
+                setPage('Uploads');
+              }}
             />
           )}
 
@@ -2109,12 +1961,6 @@ export default function App() {
             />
           )}
 
-          {page === 'Guests' && (
-            <GuestsView
-              guests={guests}
-              onOpenGuestGallery={(g) => setSelectedGuestGallery(g)}
-            />
-          )}
 
           {page === 'Uploads' && (
             <UploadsView
@@ -2125,23 +1971,7 @@ export default function App() {
             />
           )}
 
-          {page === 'Match review' && (
-            <MatchReviewView
-              candidates={reviewCandidates}
-              onApprove={handleApproveMatch}
-              onReject={handleRejectMatch}
-              onShowToast={showToast}
-            />
-          )}
 
-          {page === 'Delivery' && (
-            <DeliveryView
-              activeEvent={activeEvent}
-              guests={guests}
-              reviewCandidates={reviewCandidates}
-              onShowToast={showToast}
-            />
-          )}
         </main>
       </div>
 

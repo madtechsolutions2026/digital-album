@@ -36,7 +36,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
     <section className="soft-card rounded-3xl p-5 md:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="display-font text-[1.5rem]">Photos</h3>
-        <p className="text-xs text-[#19221e]/50">Tap photos to select them</p>
+        <p className="text-xs text-[#201e1b]/50">Tap photos to select them</p>
       </div>
 
       <div className="mt-3 -mx-1 flex gap-1.5 overflow-x-auto no-scrollbar px-1">
@@ -45,7 +45,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
             key={f.key}
             onClick={() => setFilter(f.key)}
             className={`album-focus shrink-0 h-8 px-3 rounded-full text-xs transition-colors ${
-              filter === f.key ? 'bg-[#205c3b] text-white' : 'bg-[#edf1e9] text-[#19221e]/70'
+              filter === f.key ? 'bg-[#4a3b32] text-white' : 'bg-[#f0edea] text-[#201e1b]/70'
             }`}
           >
             {f.label} <span className="opacity-60">{f.count}</span>
@@ -54,7 +54,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
       </div>
 
       {visible.length === 0 ? (
-        <p className="py-10 text-center text-sm text-[#19221e]/50">No photos here yet. Upload some above.</p>
+        <p className="py-10 text-center text-sm text-[#201e1b]/50">No photos here yet. Upload some above.</p>
       ) : (
         <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
           {visible.map((p) => {
@@ -65,17 +65,17 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
                 key={p.photo_id}
                 onClick={() => toggle(p.photo_id)}
                 aria-pressed={on}
-                className={`album-focus relative aspect-square overflow-hidden rounded-lg bg-[#edf1e9] ${on ? 'ring-[3px] ring-[#639176]' : ''}`}
+                className={`album-focus relative aspect-square overflow-hidden rounded-lg bg-[#f0edea] ${on ? 'ring-[3px] ring-[#887a6c]' : ''}`}
               >
                 <img src={p.file_path} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform ${on ? 'scale-90 rounded-md' : ''}`} />
                 {on && (
-                  <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#c2dfc9] text-[#1c2d24] flex items-center justify-center">
+                  <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#d9d0c8] text-[#1e1813] flex items-center justify-center">
                     <Check className="w-4 h-4" />
                   </span>
                 )}
                 {isCover && (
-                  <span className="absolute bottom-1.5 left-1.5 px-2 h-5 rounded-full bg-[#1c2d24]/85 text-white text-[0.65rem] inline-flex items-center gap-1">
-                    <Star className="w-3 h-3 fill-[#c2dfc9] text-[#c2dfc9]" /> Cover
+                  <span className="absolute bottom-1.5 left-1.5 px-2 h-5 rounded-full bg-[#1e1813]/85 text-white text-[0.65rem] inline-flex items-center gap-1">
+                    <Star className="w-3 h-3 fill-[#d9d0c8] text-[#d9d0c8]" /> Cover
                   </span>
                 )}
               </button>
@@ -86,7 +86,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
 
       {/* Selection action bar */}
       {ids.length > 0 && (
-        <div className="fixed z-50 inset-x-3 bottom-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[40rem] rounded-2xl bg-[#1c2d24] text-white shadow-2xl p-3 pb-safe md:pb-3">
+        <div className="fixed z-50 inset-x-3 bottom-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[40rem] rounded-2xl bg-[#1e1813] text-white shadow-2xl p-3 pb-safe md:pb-3">
           {confirmDelete ? (
             <div className="flex items-center gap-2">
               <p className="flex-1 text-sm px-1">Delete {ids.length} photo{ids.length > 1 ? 's' : ''} permanently? This removes the files too.</p>

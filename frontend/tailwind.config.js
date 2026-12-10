@@ -57,8 +57,8 @@ export default {
         canvas: '#fdf8f3',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Manrope', 'system-ui', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', 'Manrope', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
         bodoni: ['"Cormorant Garamond"', 'Georgia', 'serif'],
         outfit: ['Inter', 'system-ui', 'sans-serif'],
       },
