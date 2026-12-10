@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { sized, sizedSet, fallbackTo } from '../../lib/media';
 import { BookImage, MapPin, RefreshCw } from 'lucide-react';
 import ShareCard from './ShareCard';
 import ChapterManager from './ChapterManager';
 import PhotoManager from './PhotoManager';
+import CoverEditor from './CoverEditor';
 import { eventsAPI, adminPhotosAPI } from '../../lib/api';
 
 // Studio-side control of the client album at /e/<share_slug>:
@@ -135,21 +135,13 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
 
             <section className="soft-card rounded-3xl p-5 md:p-6">
               <h3 className="display-font text-[1.5rem]">Album cover</h3>
-              <div className="mt-4 flex gap-4">
-                <div className="w-24 h-32 shrink-0 overflow-hidden rounded-t-full rounded-b-xl bg-[#f0edea] ring-1 ring-[#e3e0dc]">
-                  {(event.cover_url || photos[0]?.file_path) && (
-                    <img src={sized(event.cover_url || photos[0]?.file_path, 640)} onError={fallbackTo(event.cover_url || photos[0]?.file_path)} alt="" className="h-full w-full object-cover" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 text-sm text-[#7d7874]">
-                  <p>
-                    {event.cover_url
-                      ? 'Shown in the arch on the album cover.'
-                      : 'No cover chosen, so the first uploaded photo is used.'}
-                  </p>
-                  <p className="mt-2">To change it, select one photo below and tap <b>Make cover</b>.</p>
-                </div>
-              </div>
+              <CoverEditor
+                coverUrl={event.cover_url}
+                photos={photos}
+                chapters={chapters}
+                busy={busy}
+                onSave={(url) => update({ cover_url: url }, 'Album cover saved')}
+              />
 
               <form
                 className="mt-5 flex gap-2"

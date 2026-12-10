@@ -60,7 +60,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
         <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
           {visible.map((p) => {
             const on = selected.has(p.photo_id);
-            const isCover = coverUrl === p.file_path;
+            const isCover = (coverUrl || '').replace(/#focus=.*$/, '') === p.file_path;
             return (
               <button
                 key={p.photo_id}

@@ -19,12 +19,6 @@ function parseTitle(name = '') {
   return parts.length === 2 ? { names: parts, occasion } : { names: null, occasion: '' };
 }
 
-// Same orientation as the screen (landscape on a laptop, portrait on a phone)?
-function sameOrientation(aspect, screen) {
-  if (!aspect) return false;
-  return screen > 1 ? aspect >= 1 : aspect < 1;
-}
-
 // How much of the photo a full-screen crop loses: 0 = perfect fit.
 const cropCost = (aspect, screen) => Math.abs(Math.log(aspect / screen));
 
@@ -55,9 +49,9 @@ function parseCover(url) {
 
 const MAX_PROBES = 6; // measured in parallel, only when no photo size is known
 
-// The cover always fills the screen edge to edge. It uses the studio's chosen
-// cover when that photo has the screen's orientation; otherwise the photo
-// whose shape is closest to the screen, so as little as possible is cropped.
+// The cover always fills the screen edge to edge. The studio's chosen cover is
+// always used; without one, the photo whose shape is closest to the screen is
+// picked, so as little as possible is cropped.
 function useCoverChoice(rawCover, photos, ready) {
   const { url: coverUrl, focus } = parseCover(rawCover);
   const [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight));
@@ -84,14 +78,8 @@ function useCoverChoice(rawCover, photos, ready) {
       photos.forEach((p) => add(p.file_path, knownAspect(p)));
       if (!candidates.length) return;
 
-      // 1. The studio's cover: always, if it has a focus point; otherwise if it suits this screen
-      const cover = coverUrl ? candidates[0] : null;
-      if (cover && focus) { setSrc(cover.src); return; }
-      if (cover) {
-        const aspect = cover.aspect || (await probeAspect(cover.src, 2500));
-        if (cancelled) return;
-        if (aspect && sameOrientation(aspect, screen)) { setSrc(cover.src); return; }
-      }
+      // 1. The studio's chosen cover, on every screen
+      if (coverUrl) { setSrc(coverUrl); return; }
 
       // 2. The best-fitting photo whose size is already known - instant
       const pick = (list) => {
