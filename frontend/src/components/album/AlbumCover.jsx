@@ -27,11 +27,13 @@ function sameOrientation(aspect, screen) {
 // How much of the photo a full-screen crop loses: 0 = perfect fit.
 const cropCost = (aspect, screen) => Math.abs(Math.log(aspect / screen));
 
-function probeAspect(src) {
+// Measure a photo's shape, giving up after `timeout` ms
+function probeAspect(src, timeout = 3000) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(img.naturalWidth / img.naturalHeight);
-    img.onerror = () => resolve(null);
+    const timer = setTimeout(() => resolve(null), timeout);
+    img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth / img.naturalHeight); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
     img.src = src;
   });
 }
@@ -41,7 +43,7 @@ const knownAspect = (p) => {
   return s?.width && s?.height ? s.width / s.height : null;
 };
 
-const MAX_PROBES = 16;
+const MAX_PROBES = 6; // measured in parallel, only when no photo size is known
 
 // The cover always fills the screen edge to edge. It uses the studio's chosen
 // cover when that photo has the screen's orientation; otherwise the photo
@@ -71,25 +73,35 @@ function useCoverChoice(coverUrl, photos, ready) {
       photos.forEach((p) => add(p.file_path, knownAspect(p)));
       if (!candidates.length) return;
 
-      let probes = 0;
-      let best = null;
-      for (const [i, c] of candidates.entries()) {
-        let aspect = c.aspect;
-        if (!aspect) {
-          if (probes >= MAX_PROBES) continue;
-          probes += 1;
-          aspect = await probeAspect(c.src);
-          if (cancelled) return;
-          if (!aspect) continue;
-        }
-        if (i === 0 && coverUrl && sameOrientation(aspect, screen)) {
-          setSrc(c.src);
-          return;
-        }
-        const cost = cropCost(aspect, screen);
-        if (!best || cost < best.cost - 0.02) best = { src: c.src, cost };
+      // 1. The studio's cover, if it suits this screen
+      const cover = coverUrl ? candidates[0] : null;
+      if (cover) {
+        const aspect = cover.aspect || (await probeAspect(cover.src, 2500));
+        if (cancelled) return;
+        if (aspect && sameOrientation(aspect, screen)) { setSrc(cover.src); return; }
       }
-      setSrc((best || candidates[0]).src);
+
+      // 2. The best-fitting photo whose size is already known - instant
+      const pick = (list) => {
+        let best = null;
+        for (const c of list) {
+          if (!c.aspect) continue;
+          const cost = cropCost(c.aspect, screen);
+          if (!best || cost < best.cost - 0.02) best = { src: c.src, cost };
+        }
+        return best;
+      };
+      let best = pick(candidates);
+
+      // 3. Only if nothing suitable is known: measure a few photos at once, briefly
+      if (!best || best.cost > 0.35) {
+        const unknown = candidates.filter((c) => !c.aspect).slice(0, MAX_PROBES);
+        const measured = await Promise.all(unknown.map(async (c) => ({ ...c, aspect: await probeAspect(c.src, 3000) })));
+        if (cancelled) return;
+        const better = pick(measured);
+        if (better && (!best || better.cost < best.cost)) best = better;
+      }
+      setSrc((best || candidates.find((c) => c.src !== coverUrl) || candidates[0]).src);
     })();
     return () => { cancelled = true; };
   }, [coverUrl, photos, ready, bucket]); // eslint-disable-line react-hooks/exhaustive-deps

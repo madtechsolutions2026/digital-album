@@ -139,7 +139,7 @@ def list_r2_keys(client, bucket, prefix):
 
 
 def collect_photos_r2(client, env, shoot):
-    prefix = folder_prefix(shoot["heroImage"])
+    prefix = shoot.get("prefix") or folder_prefix(shoot["heroImage"])
     keys = dedupe_by_stem(list_r2_keys(client, env["R2_BUCKET_NAME"], prefix))
     public = env["R2_PUBLIC_URL"].rstrip("/")
 
@@ -246,6 +246,9 @@ async def save_event(shoot, chapters, photos):
                 if c not in merged:
                     merged.append(c)
             event.categories = merged
+            # Earlier --folder imports saved a placeholder address as the cover
+            if event.cover_url and event.cover_url.startswith("https://r2.local/"):
+                event.cover_url = None
             if not event.cover_url:
                 event.cover_url = shoot.get("heroImage")
             if not event.venue:
@@ -318,7 +321,8 @@ def main():
             "slug": folder,
             "title": args.title or folder.title(),
             # Only the folder part of this URL is used, to find the R2 prefix
-            "heroImage": "https://r2.local/" + quote(folder) + "/x.jpg",
+            "prefix": folder + "/",
+            "heroImage": None,  # no website cover: the album picks one from the photos
             "eventDate": args.date,
             "location": args.venue,
         }}
