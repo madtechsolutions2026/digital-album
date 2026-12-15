@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# Digital Album on ONE small server (AWS EC2 t3.micro, free tier).
+#
+#   caddy  HTTPS (automatic Let's Encrypt) for ALBUM_DOMAIN -> app:8080
+#   app    FastAPI + built frontend (repo Dockerfile); runs migrations on start
+#   db     PostgreSQL 16 with pgvector (face search), internal only
+#
+# Photos are stored on the server's disk (STORAGE_TYPE=local), in the
+# "photos" volume. Only Caddy publishes ports (80, 443).
+#
+#   ./setup.sh writes .env.aws, then: docker compose --env-file .env.aws up -d --build
+# ---------------------------------------------------------------------------
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      ALBUM_DOMAIN: ${ALBUM_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [app]
+
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: dg_album
+    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=40']
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U dg -d dg_album']
+      interval: 5s
+      retries: 30
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: dg-album:latest
+    restart: unless-stopped
+    env_file: [.env.aws]
+    environment:
+      PORT: '8080'
+      # Only Caddy can reach the app, so trust its X-Forwarded-* headers
+      # (needed for https cookies and real client IPs).
+      FORWARDED_ALLOW_IPS: '*'
+    expose: ['8080']
+    volumes:
+      - photos:/app/backend/storage
+      - models:/root/.insightface
+    depends_on:
+      db: { condition: service_healthy }
+    mem_limit: 900m
+
+volumes:
+  caddy-data:
+  caddy-config:
+  pg-data:
+  photos:
+  models:
