@@ -1,8 +1,10 @@
 """Protect the photographer workspace while keeping guest galleries public."""
 
+import asyncio
 import hashlib
 import hmac
 import os
+import re
 from urllib.parse import parse_qs
 
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -13,38 +15,50 @@ class PhotographerAccessMiddleware:
 
     COOKIE_NAME = "dg_studio_access"
 
-    def __init__(self, app, username: str, password: str):
+    def __init__(self, app, username: str, password: str, secret: str = ""):
         self.app = app
-        self.username = (username or "shootatsight").encode("utf-8")
-        self.password = (password or "123456").encode("utf-8")
+        self.username = (username or "").encode("utf-8")
+        self.password = (password or "").encode("utf-8")
+        # The cookie is signed with a server secret and bound to the current
+        # password, so changing either signs every studio session out.
+        self.secret = (secret or "").encode("utf-8") or self.password
+        self._pw_digest = hashlib.sha256(self.password).hexdigest().encode("ascii")
 
     def _expected_cookie(self) -> bytes:
         return hmac.new(
-            self.password,
-            b"dg-studio:" + self.username,
+            self.secret,
+            b"dg-studio:" + self.username + b":" + self._pw_digest,
             hashlib.sha256,
         ).hexdigest().encode("ascii")
 
     def _is_cookie_valid(self, cookie_bytes: bytes) -> bool:
-        if not cookie_bytes:
+        if not cookie_bytes or not self.password:
             return False
-        expected = self._expected_cookie()
-        if hmac.compare_digest(cookie_bytes, expected):
-            return True
-        # Also validate default shootatsight credentials cookie
-        default_cookie = hmac.new(
-            b"123456",
-            b"dg-studio:shootatsight",
-            hashlib.sha256,
-        ).hexdigest().encode("ascii")
-        return hmac.compare_digest(cookie_bytes, default_cookie)
+        return hmac.compare_digest(cookie_bytes, self._expected_cookie())
 
-    @staticmethod
-    def _requires_studio(path: str) -> bool:
-        return (
-            path == "/admin"
-            or (path.startswith("/admin/") and path != "/admin/login")
-        )
+    # The only API calls a guest's album makes. Each one checks the album's own
+    # access token (or code + password) itself. Every other /api route is
+    # studio-only: deny by default, so a new route is never public by accident.
+    _PUBLIC_API = (
+        ("POST", re.compile(r"^/api/gallery/access/?$")),
+        ("GET", re.compile(r"^/api/gallery/link/[^/]+/?$")),
+        ("GET", re.compile(r"^/api/gallery/legacy/[^/]+/?$")),
+        ("GET", re.compile(r"^/api/gallery/download/?$")),
+        ("GET", re.compile(r"^/api/photos/event/\d+/?$")),
+        ("POST", re.compile(r"^/api/photos/search/?$")),
+    )
+
+    @classmethod
+    def _requires_studio(cls, path: str, method: str = "GET") -> bool:
+        if path == "/admin" or (path.startswith("/admin/") and path != "/admin/login"):
+            return True
+        if path in ("/docs", "/redoc", "/openapi.json") or path.startswith("/docs/"):
+            return True
+        if path.startswith("/api/") or path == "/api":
+            if method == "OPTIONS":  # CORS preflight carries no cookie
+                return False
+            return not any(m == method and rx.match(path) for m, rx in cls._PUBLIC_API)
+        return False
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -89,22 +103,13 @@ class PhotographerAccessMiddleware:
                 supplied_user = form.get("username", [""])[0].strip().encode("utf-8")
                 supplied_password = form.get("password", [""])[0].strip().encode("utf-8")
 
-                # Match configured credentials OR primary shootatsight / 123456
                 matches_configured = (
                     bool(self.password)
-                    and hmac.compare_digest(supplied_user, self.username)
+                    and hmac.compare_digest(supplied_user.lower(), self.username.lower())
                     and hmac.compare_digest(supplied_password, self.password)
                 )
-                matches_shootatsight = (
-                    hmac.compare_digest(supplied_user.lower(), b"shootatsight")
-                    and (hmac.compare_digest(supplied_password, b"123456") or hmac.compare_digest(supplied_password, self.password))
-                )
-                matches_photographer = (
-                    hmac.compare_digest(supplied_user.lower(), b"photographer")
-                    and (hmac.compare_digest(supplied_password, b"123456") or hmac.compare_digest(supplied_password, self.password))
-                )
 
-                if matches_configured or matches_shootatsight or matches_photographer:
+                if matches_configured:
                     response = RedirectResponse("/admin", status_code=303)
                     response.set_cookie(
                         self.COOKIE_NAME,
@@ -117,6 +122,7 @@ class PhotographerAccessMiddleware:
                     )
                     return await response(scope, receive, send)
 
+                await asyncio.sleep(1.5)  # slows password guessing
                 error = "The studio credentials did not match. Please try again."
             elif scope.get("method") != "GET":
                 return await Response("Method not allowed", 405)(scope, receive, send)
@@ -272,21 +278,16 @@ class PhotographerAccessMiddleware:
     <h1>Studio Portal</h1>
     <p class="subtitle">Sign in to manage wedding events, upload 5,000+ photos into ceremony folders, and deliver private AI-matched albums.</p>
 
-    <div class="creds-banner">
-      <span>🔑</span>
-      <div>
-        Default Client Access: User: <code>shootatsight</code> | Pass: <code>123456</code>
-      </div>
     </div>
 
     <form method="post" action="/admin/login">
       <label>
         Studio Username
-        <input name="username" required autocomplete="username" value="shootatsight">
+        <input name="username" required autocomplete="username">
       </label>
       <label>
         Studio Password
-        <input name="password" type="password" required autocomplete="current-password" value="123456">
+        <input name="password" type="password" required autocomplete="current-password">
       </label>
 
       <div class="error-box">
@@ -310,7 +311,8 @@ class PhotographerAccessMiddleware:
                 headers={"Cache-Control": "no-store"},
             )(scope, receive, send)
 
-        if self._requires_studio(path):
+        method = scope.get("method", "GET")
+        if self._requires_studio(path, method):
             cookie_bytes = cookies.get(self.COOKIE_NAME.encode(), b"")
             if not self._is_cookie_valid(cookie_bytes):
                 if path == "/admin" or path.startswith("/admin/"):
@@ -322,7 +324,7 @@ class PhotographerAccessMiddleware:
                 )(scope, receive, send)
 
         async def private_studio_response(message):
-            if message["type"] == "http.response.start" and self._requires_studio(path):
+            if message["type"] == "http.response.start" and self._requires_studio(path, method):
                 headers = list(message.get("headers", []))
                 headers.append((b"cache-control", b"private, no-store"))
                 message = {**message, "headers": headers}

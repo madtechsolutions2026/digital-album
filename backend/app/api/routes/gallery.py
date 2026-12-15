@@ -11,7 +11,7 @@ import logging
 import os
 
 from fastapi import APIRouter, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import noload
 from pydantic import BaseModel, Field
 
@@ -138,6 +138,23 @@ async def open_shared_gallery(share_slug: str, response: Response, http_request:
         payload = await _album_payload(db, event)
         _set_gallery_cookie(response, http_request, payload["data"]["token"])
         return payload
+
+
+@router.get(
+    "/legacy/{access_code}",
+    status_code=status.HTTP_200_OK,
+    summary="Forward an old QR-code invite to its album",
+    description="Old invite QR codes carry only an event code. Returns that one event's share link, nothing else."
+)
+async def legacy_invite(access_code: str):
+    code = access_code.strip().upper()
+    async with async_session_maker() as db:
+        event = (await db.execute(
+            select(Event).options(noload(Event.photos)).where(func.upper(Event.access_code) == code)
+        )).scalar_one_or_none()
+    if not event or not event.share_slug:
+        raise ValidationError("This invite is not valid. Ask your photographer for the album link.")
+    return {"success": True, "data": {"share_slug": event.share_slug}}
 
 
 # --- Album downloads ---------------------------------------------------------

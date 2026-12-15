@@ -122,19 +122,36 @@ def create_app() -> FastAPI:
         requires a studio sign-in, and each guest gallery requires its event code and
         password.
         """,
+        # API docs stay studio-only (the middleware guards these paths).
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
         lifespan=lifespan
     )
 
-    # Studio authentication credentials (defaults to Shoot at Sight studio)
+    # Studio sign-in. Locally a missing password falls back to the old demo
+    # login; on a public server (APP_ENV=production) weak or default secrets
+    # stop the app from starting, because the studio can delete every album.
     studio_username = os.environ.get("ADMIN_USERNAME") or os.environ.get("DEMO_USERNAME") or "shootatsight"
-    studio_password = os.environ.get("ADMIN_PASSWORD") or os.environ.get("DEMO_PASSWORD") or "123456"
+    studio_password = os.environ.get("ADMIN_PASSWORD") or os.environ.get("DEMO_PASSWORD") or ""
+    is_production = os.environ.get("APP_ENV", "").strip().lower() == "production"
+    if is_production:
+        weak = {"", "123456", "password", "shootatsight", "photographer", "admin"}
+        problems = []
+        if len(studio_password) < 12 or studio_password.lower() in weak:
+            problems.append("ADMIN_PASSWORD must be set, at least 12 characters, not a default")
+        if settings.JWT_SECRET == "dev-only-insecure-secret-change-me" or len(settings.JWT_SECRET) < 32:
+            problems.append("JWT_SECRET must be set to a random value of 32+ characters")
+        if problems:
+            raise RuntimeError("Refusing to start in production: " + "; ".join(problems))
+    elif not studio_password:
+        studio_password = "123456"
+        logger.warning("ADMIN_PASSWORD not set: using the local demo password. Never deploy like this.")
     app.add_middleware(
         PhotographerAccessMiddleware,
         username=studio_username,
         password=studio_password,
+        secret=settings.JWT_SECRET,
     )
     
     # Configure CORS
@@ -181,11 +198,16 @@ def create_app() -> FastAPI:
     ):
         # Resolve path safely from storage root or local storage folder
         clean_path = relative_path.lstrip("/").replace("\\", "/")
+        local_root = Path("storage").resolve()
+
+        def inside(root: Path, candidate: Path) -> bool:
+            # Blocks ../ tricks: only files under the photo folders are served.
+            return candidate == root or root in candidate.parents
+
         photo_path = (storage_root / clean_path).resolve()
-        if not photo_path.is_file():
-            alt_path = (Path("storage") / clean_path).resolve()
-            if alt_path.is_file():
-                photo_path = alt_path
+        if not (inside(storage_root, photo_path) and photo_path.is_file()):
+            alt_path = (local_root / clean_path).resolve()
+            photo_path = alt_path if inside(local_root, alt_path) else storage_root / "__missing__"
 
         if not photo_path.is_file():
             raise HTTPException(status_code=404, detail="Photo not found.")

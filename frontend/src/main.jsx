@@ -14,11 +14,12 @@ const path = window.location.pathname
 const legacyCode = /^\/register\/?$/i.test(path) && new URLSearchParams(window.location.search).get('event_code')
 if (legacyCode) {
   const apiBase = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '')
-  fetch(`${apiBase}/api/events`)
+  // Asks for this one code only; the full event list is studio-only.
+  fetch(`${apiBase}/api/gallery/legacy/${encodeURIComponent(legacyCode)}`)
     .then((r) => r.json())
     .then((d) => {
-      const ev = (d?.data?.events || []).find((e) => e.access_code?.toUpperCase() === legacyCode.toUpperCase())
-      window.location.replace(ev?.share_slug ? `/e/${ev.share_slug}` : '/gallery')
+      const slug = d?.data?.share_slug
+      window.location.replace(slug ? `/e/${slug}` : '/gallery')
     })
     .catch(() => window.location.replace('/gallery'))
 }
