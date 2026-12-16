@@ -281,7 +281,7 @@ async def root():
     frontend = os.environ.get("FRONTEND_DIST")
     if frontend:
         from starlette.responses import FileResponse
-        return FileResponse(os.path.join(frontend, "index.html"))
+        return FileResponse(os.path.join(frontend, "index.html"), headers={"Cache-Control": "no-cache"})
     return {
         "name": "AI Wedding Photo Portal API",
         "version": "1.0.0",
@@ -306,10 +306,18 @@ if os.environ.get("FRONTEND_DIST"):
         if not target.is_relative_to(base):
             raise HTTPException(404)
         if target.is_file():
-            return FileResponse(target)
+            # Hashed build files never change; other files (photos) may be
+            # replaced, so browsers check back with the server.
+            immutable = frontend_path.startswith("assets/")
+            return FileResponse(target, headers={
+                "Cache-Control": "public, max-age=31536000, immutable" if immutable else "public, max-age=0, must-revalidate"})
+        # A missing file (anything with an extension) is a real 404, never the
+        # page itself, so browsers don't cache a web page as an image.
+        if "." in frontend_path.rsplit("/", 1)[-1]:
+            raise HTTPException(404)
         index_file = base / "index.html"
         if index_file.is_file():
-            return FileResponse(index_file)
+            return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
         raise HTTPException(404)
 
 

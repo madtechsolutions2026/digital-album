@@ -69,7 +69,9 @@ const FAQ = [
 // ---- Photos --------------------------------------------------------------
 // Drop photos into frontend/public/landing/ with these names (see the README
 // there). Any slot without a photo keeps the drawn placeholder look.
-const L = (name) => `/landing/${name}`;
+// Bump PHOTOS_VERSION whenever the photos change, so browsers fetch the new ones
+const PHOTOS_VERSION = '2026-12-16b';
+const L = (name) => `/landing/${name}?v=${PHOTOS_VERSION}`;
 const COVER_HERO = L('cover-1.jpg');
 const COVER_BRAND = L('cover-2.jpg');
 const TILES = [1, 2, 3, 4, 5, 6].map((n) => L(`tile-${n}.jpg`));
