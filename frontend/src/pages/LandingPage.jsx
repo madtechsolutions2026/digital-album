@@ -66,6 +66,43 @@ const FAQ = [
   ['Can I run out of uploads mid-season?', 'Add 10,000 more uploads any time for ₹699. They stay valid until your plan renews.'],
 ];
 
+// ---- Photos --------------------------------------------------------------
+// Drop photos into frontend/public/landing/ with these names (see the README
+// there). Any slot without a photo keeps the drawn placeholder look.
+const L = (name) => `/landing/${name}`;
+const COVER_HERO = L('cover-1.jpg');
+const COVER_BRAND = L('cover-2.jpg');
+const TILES = [1, 2, 3, 4, 5, 6].map((n) => L(`tile-${n}.jpg`));
+const GALLERY = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => L(`gallery-${n}.jpg`));
+
+// An <img> that quietly disappears if the file isn't there
+function Photo({ src, className = '', alt = '', onMissing, onFound, eager = false }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className={className}
+      onLoad={() => onFound?.()} onError={() => { setOk(false); onMissing?.(); }} />
+  );
+}
+
+// Section of real album photos; hidden until at least 3 photos load
+function PhotoStrip() {
+  const [found, setFound] = useState(0);
+  return (
+    <section className={found >= 3 ? 'py-20' : 'hidden'}>
+      <div className="mx-auto max-w-6xl px-5">
+        <SectionTitle eyebrow="Real albums" title="Delivered with Mad Album" text="Every wedding, in the studio's own look." />
+        <div className="mt-12 columns-2 gap-3 md:columns-4 [&>img]:mb-3">
+          {GALLERY.map((src) => (
+            <Photo key={src} src={src} eager onFound={() => setFound((n) => n + 1)}
+              className="w-full break-inside-avoid rounded-2xl object-cover transition duration-500 hover:scale-[1.02]" />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ---- Pieces --------------------------------------------------------------
 // Fades its children in when they scroll into view
 function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
@@ -124,7 +161,7 @@ function SectionTitle({ eyebrow, title, text, light }) {
 }
 
 // A phone showing a client album, in the given theme
-function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan'], onDark = false, scanning = false }) {
+function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan'], onDark = false, scanning = false, cover }) {
   const fade = { transition: 'background .6s ease, color .6s ease, border-color .6s ease' };
   const { ink, accent, paper } = theme;
   const tiles = ['#c9b8a6', '#9fb3a8', '#d8c3b5', '#a9a2b8', '#c7a98f', '#b7c4cf'];
@@ -133,6 +170,8 @@ function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan
       <div className="overflow-hidden rounded-[2.1rem]" style={{ background: paper, ...fade }}>
         <div className="relative h-[250px] overflow-hidden" style={{ background: ink, ...fade }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${accent}66, transparent 70%)`, ...fade }} />
+          {cover && <Photo src={cover} className="absolute inset-0 h-full w-full object-cover" />}
+          {cover && <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/10 to-black/70" />}
           <div className="absolute -left-10 top-6 h-40 w-40 rounded-full bg-white/25 blur-2xl" />
           <div className="absolute -right-8 bottom-10 h-36 w-36 rounded-full blur-2xl" style={{ background: `${accent}88`, ...fade }} />
           <div className="absolute left-1/2 top-5 grid h-11 w-11 -translate-x-1/2 place-items-center rounded-full border-2 border-white/80 font-display text-sm text-white" style={{ background: ink, ...fade }}>
@@ -153,8 +192,10 @@ function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan
         </div>
         <div className="relative grid grid-cols-3 gap-1 overflow-hidden p-3">
           {tiles.map((c, i) => (
-            <div key={i} className={`aspect-square rounded-md ${scanning && [0, 2, 4].includes(i) ? 'ma-match' : ''}`}
-              style={{ background: `linear-gradient(135deg, ${c}, ${ink}33)`, animationDelay: `${i * 80}ms`, ...fade }} />
+            <div key={i} className={`relative aspect-square overflow-hidden rounded-md ${scanning && [0, 2, 4].includes(i) ? 'ma-match' : ''}`}
+              style={{ background: `linear-gradient(135deg, ${c}, ${ink}33)`, animationDelay: `${i * 80}ms`, ...fade }}>
+              <Photo src={TILES[i]} className="absolute inset-0 h-full w-full object-cover" />
+            </div>
           ))}
           {scanning && <div className="ma-scanline" />}
         </div>
@@ -225,7 +266,7 @@ export default function LandingPage() {
           </Reveal>
 
           <div className="relative">
-            <div className="ma-bob"><PhoneAlbum theme={THEME_PRESETS[1]} scanning /></div>
+            <div className="ma-bob"><PhoneAlbum theme={THEME_PRESETS[1]} scanning cover={COVER_HERO} /></div>
             <div className="ma-bob-slow absolute -left-2 top-16 hidden w-48 rounded-2xl border border-lp-line bg-white p-3.5 shadow-soft-xl sm:block md:-left-6">
               <div className="flex items-center gap-2.5">
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-lp-stone text-lp-wine"><ScanFace size={18} /></span>
@@ -288,6 +329,8 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <PhotoStrip />
+
       {/* Your brand */}
       <section className="bg-lp-ink py-20 text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 md:grid-cols-2">
@@ -310,7 +353,7 @@ export default function LandingPage() {
               ))}
             </div>
           </Reveal>
-          <PhoneAlbum theme={theme} studio="Lens & Light" couple={['Priya', 'Arjun']} onDark />
+          <PhoneAlbum theme={theme} studio="Lens & Light" couple={['Priya', 'Arjun']} onDark cover={COVER_BRAND} />
         </div>
       </section>
 
