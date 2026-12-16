@@ -4,6 +4,7 @@ import {
   Camera, Heart, Phone, Plus, QrCode, ScanFace, ShieldCheck, Sparkles, Upload, X,
 } from 'lucide-react';
 import MadAlbumLogo from '../components/brand/MadAlbumLogo';
+import ProductDemo from '../components/landing/ProductDemo';
 import { MAD_ALBUM, THEME_PRESETS } from '../config/studio';
 
 // ---- Contact -------------------------------------------------------------
@@ -127,24 +128,6 @@ function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
   return <Tag ref={ref} className={`reveal ${className}`} style={{ transitionDelay: `${delay}ms` }}>{children}</Tag>;
 }
 
-// Counts up to `to` every few seconds, in step with the scan animation
-function useScanCount(to = 48, period = 3200) {
-  const [n, setN] = useState(to);
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    let raf; let start;
-    const tick = (t) => {
-      if (start === undefined) start = t;
-      const p = ((t - start) % period) / period;
-      setN(Math.round(to * Math.min(1, Math.max(0, (p - 0.3) / 0.45))));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to, period]);
-  return n;
-}
-
 const MARQUEE = [
   [Heart, 'Weddings'], [Sparkles, 'Haldi & Mehendi'], [Camera, 'Pre-wedding shoots'], [Heart, 'Engagements'],
   [Sparkles, 'Receptions'], [Camera, 'Birthdays'], [Heart, 'Baby showers'], [Sparkles, 'Corporate events'],
@@ -219,7 +202,6 @@ export default function LandingPage() {
   const [menu, setMenu] = useState(false);
   useEffect(() => { document.title = 'Mad Album | Branded wedding albums for photo studios'; }, []);
 
-  const found = useScanCount(48);
   const nav = [['How it works', '#how'], ['Features', '#features'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Contact', '#contact']];
 
   return (
@@ -250,18 +232,17 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-lp-stone via-lp-warm to-transparent blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-14 md:grid-cols-[1.15fr_1fr] md:pt-20">
-          <Reveal className="text-center md:text-left">
+        <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-lp-stone via-[#f3e6e3] to-lp-warm blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-14 md:pt-20">
+          <Reveal className="mx-auto max-w-3xl text-center">
             <Eyebrow>For wedding photo studios</Eyebrow>
-            <h1 className="mt-5 font-garamond text-[2.9rem] font-normal leading-[1.04] tracking-[-0.01em] md:text-[4.1rem]">
-              Every guest finds their photos with{' '}
-              <span className="italic text-lp-wine">one selfie</span>
+            <h1 className="mt-5 font-garamond text-[2.9rem] font-normal leading-[1.04] tracking-[-0.01em] md:text-[4.4rem]">
+              Every guest finds their photos with <span className="italic text-lp-wine">one selfie</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-lp-ink/65 md:mx-0">
+            <p className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-lp-ink/65">
               Mad Album turns each wedding into an online album in your studio's name, logo and colours. Share one link; guests take a selfie and download every photo they're in.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
                 <MessageCircle size={17} /> Book a free demo
               </a>
@@ -271,22 +252,9 @@ export default function LandingPage() {
             </div>
             <p className="mt-6 text-[13px] text-lp-ink/50">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
           </Reveal>
-
-          <div className="relative">
-            <div className="ma-bob"><PhoneAlbum theme={THEME_PRESETS[1]} scanning cover={COVER_HERO} /></div>
-            <div className="ma-bob-slow absolute -left-2 top-16 hidden w-48 rounded-2xl border border-lp-line bg-white p-3.5 shadow-soft-xl sm:block md:-left-6">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-lp-stone text-lp-wine"><ScanFace size={18} /></span>
-                <div><p className="text-[13px] font-bold tabular-nums">{found} photos found</p><p className="text-[11px] text-lp-ink/50">from one selfie</p></div>
-              </div>
-            </div>
-            <div className="ma-bob absolute -right-2 bottom-20 hidden rounded-2xl border border-lp-line bg-white p-3 shadow-soft-xl sm:block md:-right-4">
-              <p className="text-[11px] font-semibold text-lp-ink/50">Studio colours</p>
-              <div className="mt-2 flex gap-1.5">
-                {THEME_PRESETS.slice(0, 5).map((t) => <span key={t.id} className="h-5 w-5 rounded-full border border-black/5" style={{ background: t.ink }} />)}
-              </div>
-            </div>
-          </div>
+          <Reveal delay={150} className="mt-14">
+            <ProductDemo />
+          </Reveal>
         </div>
       </section>
 

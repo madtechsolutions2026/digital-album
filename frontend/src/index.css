@@ -228,3 +228,19 @@ button { cursor: pointer; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .ma-scanline, .ma-match, .ma-bob, .ma-bob-slow, .ma-marquee, .ma-shine { animation: none; }
 }
+
+/* ---- Landing page product demo ---- */
+@keyframes ma-demo-in { from { opacity: 0; transform: translateY(8px) scale(.97) } to { opacity: 1; transform: none } }
+.ma-demo-in { opacity: 0; animation: ma-demo-in .45s cubic-bezier(.16,1,.3,1) forwards; }
+@keyframes ma-demo-face { 0% { opacity: 0; transform: scale(1.6) } 60% { opacity: 1; transform: scale(.95) } 100% { opacity: 1; transform: scale(1) } }
+.ma-demo-face { opacity: 0; animation: ma-demo-face .5s ease-out forwards; }
+@keyframes ma-demo-spin { to { transform: rotate(360deg) } }
+.ma-demo-spin { animation: ma-demo-spin 4s linear infinite; }
+@keyframes ma-demo-progress { from { width: 0 } to { width: 100% } }
+.ma-demo-progress { animation: ma-demo-progress linear forwards; }
+@keyframes ma-demo-scene { from { opacity: 0 } to { opacity: 1 } }
+.ma-demo-scene { animation: ma-demo-scene .45s ease forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .ma-demo-in, .ma-demo-face, .ma-demo-scene { animation: none; opacity: 1; }
+  .ma-demo-spin, .ma-demo-progress { animation: none; }
+}
