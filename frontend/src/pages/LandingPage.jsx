@@ -81,21 +81,26 @@ function Photo({ src, className = '', alt = '', onMissing, onFound, eager = fals
   if (!ok) return null;
   return (
     <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className={className}
-      onLoad={() => onFound?.()} onError={() => { setOk(false); onMissing?.(); }} />
+      onLoad={(e) => onFound?.(e.currentTarget)} onError={() => { setOk(false); onMissing?.(); }} />
   );
 }
 
-// Section of real album photos; hidden until at least 3 photos load
+// Photo wall; hidden until at least 3 photos load. Portrait photos take two
+// rows and landscape photos one, so the grid packs evenly.
 function PhotoStrip() {
-  const [found, setFound] = useState(0);
+  const [shape, setShape] = useState({});
+  const found = Object.keys(shape).length;
   return (
     <section className={found >= 3 ? 'py-20' : 'hidden'}>
       <div className="mx-auto max-w-6xl px-5">
         <SectionTitle eyebrow="Every function" title="Haldi to reception, beautifully delivered" text="Every chapter of the wedding in one album, in the studio's own look." />
-        <div className="mt-12 columns-2 gap-3 md:columns-4 [&>img]:mb-3">
+        <div className="mt-12 grid grid-flow-dense grid-cols-2 auto-rows-[130px] gap-3 sm:auto-rows-[170px] md:grid-cols-4">
           {GALLERY.map((src) => (
-            <Photo key={src} src={src} eager onFound={() => setFound((n) => n + 1)}
-              className="w-full break-inside-avoid rounded-2xl object-cover transition duration-500 hover:scale-[1.02]" />
+            <div key={src} className={`overflow-hidden rounded-2xl bg-lp-stone ${!shape[src] ? 'hidden' : shape[src] === 'tall' ? 'row-span-2' : ''}`}>
+              <Photo src={src} eager
+                onFound={(img) => setShape((m) => ({ ...m, [src]: img.naturalHeight > img.naturalWidth ? 'tall' : 'wide' }))}
+                className="h-full w-full object-cover transition duration-700 hover:scale-105" />
+            </div>
           ))}
         </div>
       </div>
@@ -170,11 +175,11 @@ function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan
       <div className="overflow-hidden rounded-[2.1rem]" style={{ background: paper, ...fade }}>
         <div className="relative h-[250px] overflow-hidden" style={{ background: ink, ...fade }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${accent}66, transparent 70%)`, ...fade }} />
-          {cover && <Photo src={cover} className="absolute inset-0 h-full w-full object-cover" />}
+          {cover && <Photo src={cover} className="absolute inset-0 h-full w-full object-cover object-[50%_22%]" />}
           {cover && <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/10 to-black/70" />}
           <div className="absolute -left-10 top-6 h-40 w-40 rounded-full bg-white/25 blur-2xl" />
           <div className="absolute -right-8 bottom-10 h-36 w-36 rounded-full blur-2xl" style={{ background: `${accent}88`, ...fade }} />
-          <div className="absolute left-1/2 top-5 grid h-11 w-11 -translate-x-1/2 place-items-center rounded-full border-2 border-white/80 font-display text-sm text-white" style={{ background: ink, ...fade }}>
+          <div className="absolute left-3.5 top-3.5 z-10 grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 font-display text-xs text-white shadow-md" style={{ background: ink, ...fade }}>
             {studio.split(/\s+/).filter((w) => /[a-z]/i.test(w)).slice(0, 2).map((w) => w[0]).join('')}
           </div>
           <div className="absolute inset-x-0 bottom-6 text-center text-white">
