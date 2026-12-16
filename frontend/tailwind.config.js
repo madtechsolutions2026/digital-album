@@ -67,6 +67,9 @@ export default {
           blue: '#1f5bff',
           sky: '#38a8ff',
           mist: '#eef3fb',
+          cream: '#fbf8f3',
+          sand: '#f4eee5',
+          gold: '#c9a45c',
         },
       },
       fontFamily: {
