@@ -91,7 +91,7 @@ function PhotoStrip() {
   return (
     <section className={found >= 3 ? 'py-20' : 'hidden'}>
       <div className="mx-auto max-w-6xl px-5">
-        <SectionTitle eyebrow="Real albums" title="Delivered with Mad Album" text="Every wedding, in the studio's own look." />
+        <SectionTitle eyebrow="Every function" title="Haldi to reception, beautifully delivered" text="Every chapter of the wedding in one album, in the studio's own look." />
         <div className="mt-12 columns-2 gap-3 md:columns-4 [&>img]:mb-3">
           {GALLERY.map((src) => (
             <Photo key={src} src={src} eager onFound={() => setFound((n) => n + 1)}
