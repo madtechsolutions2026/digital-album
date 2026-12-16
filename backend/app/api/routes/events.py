@@ -15,6 +15,7 @@ from sqlalchemy.orm import noload
 from pydantic import BaseModel, Field
 
 from app.database import get_db
+from app.api.deps import StudioContext, require_studio, owned_event
 from app.models.event import Event
 from app.models.face_embedding import FaceEmbedding
 from app.exceptions import EventNotFoundError
@@ -102,7 +103,8 @@ class EventListResponse(BaseModel):
 )
 async def create_event(
     event_data: EventCreate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     """
     Create a new private event with a generated access code + password.
@@ -135,6 +137,7 @@ async def create_event(
     password = generate_password()
 
     event = Event(
+        studio_id=ctx.studio_id,
         name=event_data.name,
         event_date=event_data.event_date,
         access_code=access_code,
@@ -149,7 +152,7 @@ async def create_event(
     await db.refresh(event)
 
     from app.services.cache import events_list_cache
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
 
     logger.info(f"Event created: ID={event.event_id}, name={event.name}, access_code={access_code}")
 
@@ -177,7 +180,8 @@ async def create_event(
     description="Get all events with photo counts"
 )
 async def list_events(
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     """
     List all events with photo counts.
@@ -191,7 +195,7 @@ async def list_events(
     from app.models.photo import Photo
     from app.services.cache import events_list_cache
 
-    cached = events_list_cache.get("all")
+    cached = events_list_cache.get(f"studio:{ctx.studio_id}")
     if cached is not None:
         return cached
 
@@ -199,6 +203,7 @@ async def list_events(
     result = await db.execute(
         select(Event, func.count(Photo.photo_id).label('photo_count')).options(noload(Event.photos))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
+        .where(Event.studio_id == ctx.studio_id)
         .group_by(Event.event_id)
         .order_by(Event.created_at.desc())
     )
@@ -215,7 +220,7 @@ async def list_events(
             "total": len(events)
         }
     }
-    events_list_cache.set("all", response)
+    events_list_cache.set(f"studio:{ctx.studio_id}", response)
     return response
 
 
@@ -227,7 +232,8 @@ async def list_events(
 )
 async def get_event(
     event_id: int,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     """
     Get event details.
@@ -245,7 +251,7 @@ async def get_event(
     result = await db.execute(
         select(Event, func.count(Photo.photo_id).label('photo_count')).options(noload(Event.photos))
         .outerjoin(Photo, Event.event_id == Photo.event_id)
-        .where(Event.event_id == event_id)
+        .where(Event.event_id == event_id, Event.studio_id == ctx.studio_id)
         .group_by(Event.event_id)
     )
 
@@ -271,12 +277,13 @@ async def get_event(
 async def update_event(
     event_id: int,
     update: EventUpdate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     from app.models.photo import Photo
     from app.services.cache import events_list_cache, event_photos_cache
 
-    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
@@ -295,7 +302,7 @@ async def update_event(
     await db.commit()
     await db.refresh(event)
 
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     event_photos_cache.invalidate(str(event_id))
 
     count = (await db.execute(
@@ -312,11 +319,12 @@ async def update_event(
 )
 async def list_event_photos_admin(
     event_id: int,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     from app.models.photo import Photo
 
-    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
@@ -353,12 +361,13 @@ async def list_event_photos_admin(
 async def rename_category(
     event_id: int,
     body: CategoryRename,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     from app.models.photo import Photo
     from app.services.cache import events_list_cache, event_photos_cache
 
-    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id))).scalar_one_or_none()
     if not event:
         raise EventNotFoundError(event_id)
 
@@ -396,7 +405,7 @@ async def rename_category(
     event.categories = clean_categories(cats)
 
     await db.commit()
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     event_photos_cache.invalidate(str(event_id))
 
     return {
@@ -414,7 +423,8 @@ async def rename_category(
 )
 async def delete_event(
     event_id: int,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     """
     Delete an event and all associated photos, including their stored
@@ -434,7 +444,7 @@ async def delete_event(
 
     # Check if event exists
     result = await db.execute(
-        select(Event).where(Event.event_id == event_id)
+        select(Event).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id)
     )
     event = result.scalar_one_or_none()
 
@@ -476,7 +486,7 @@ async def delete_event(
     await db.commit()
 
     from app.services.cache import events_list_cache, event_photos_cache
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     event_photos_cache.invalidate(str(event_id))
 
     logger.info(
@@ -504,7 +514,8 @@ async def delete_event(
 async def process_event_faces(
     event_id: int,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     """
     Process faces for all photos in an event (background job).
@@ -525,15 +536,13 @@ async def process_event_faces(
         Job ID for status tracking
     """
     from uuid import uuid4
-    from app.repositories import PhotoRepository
     from app.services.job_store import job_store
     from app.tasks.face_processing import process_faces_background
 
     logger.info(f"Queuing background face processing for event {event_id}")
 
-    # Verify event exists
-    photo_repo = PhotoRepository(db)
-    await photo_repo.verify_event_exists(event_id)
+    # Only this studio's own events
+    await owned_event(db, event_id, ctx)
 
     # A scan already running for this event will pick up new photos only if
     # started after them, but two scans at once would index photos twice -
@@ -571,7 +580,7 @@ async def process_event_faces(
     status_code=status.HTTP_200_OK,
     summary="How far Find me face indexing has got for an event",
 )
-async def get_face_status(event_id: int, db: AsyncSession = Depends(get_db)):
+async def get_face_status(event_id: int, db: AsyncSession = Depends(get_db), ctx: StudioContext = Depends(require_studio)):
     """Counts for the console: photos, photos with faces, faces saved, photos
     still waiting for a scan, and the running scan's progress if there is one."""
     from app.config import get_settings
@@ -580,7 +589,7 @@ async def get_face_status(event_id: int, db: AsyncSession = Depends(get_db)):
     from app.tasks.face_processing import active_scan
 
     model = get_settings().INSIGHTFACE_MODEL
-    exists = await db.execute(select(Event.event_id).where(Event.event_id == event_id))
+    exists = await db.execute(select(Event.event_id).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id))
     if exists.scalar_one_or_none() is None:
         raise HTTPException(status_code=404, detail="Event not found")
 
@@ -628,12 +637,13 @@ async def get_face_status(event_id: int, db: AsyncSession = Depends(get_db)):
 )
 async def get_event_folders(
     event_id: int,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ):
     from app.models.photo import Photo
     from app.models.guest import Guest
 
-    ev_res = await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))
+    ev_res = await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id, Event.studio_id == ctx.studio_id))
     event = ev_res.scalar_one_or_none()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
@@ -693,41 +703,3 @@ async def get_event_folders(
         }
     }
 
-
-@router.post(
-    "/purge-all-data",
-    status_code=status.HTTP_200_OK,
-    summary="Purge all events and data",
-    description="Deletes all events, guests, photos, face embeddings, and matches for a clean system reset."
-)
-async def purge_all_data(db: AsyncSession = Depends(get_db)):
-    """Wipes all events, photos, face embeddings, guests, and matches cleanly."""
-    from app.models.guest_match import GuestMatch
-    from app.models.guest import Guest
-    from app.models.face_embedding import FaceEmbedding
-    from app.models.photo import Photo
-    from app.models.event import Event
-    from app.services.cache import events_list_cache, event_photos_cache
-    from sqlalchemy import delete
-
-    # Delete all rows in order of dependency
-    await db.execute(delete(GuestMatch))
-    await db.execute(delete(Guest))
-    await db.execute(delete(FaceEmbedding))
-    await db.execute(delete(Photo))
-    await db.execute(delete(Event))
-    await db.commit()
-
-    events_list_cache.invalidate("all")
-    event_photos_cache.invalidate("all")
-
-    logger.info("Admin purged all data: events, guests, photos, face embeddings, and matches.")
-    return {
-        "success": True,
-        "message": "All database records have been completely purged.",
-        "data": {
-            "events_remaining": 0,
-            "guests_remaining": 0,
-            "photos_remaining": 0
-        }
-    }

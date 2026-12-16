@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import noload
 
 from app.database import get_db
+from app.api.deps import StudioContext, require_studio, owned_event
 from app.api.schemas import (
     PhotoUploadResponse, PhotoUploadData,
     FaceSearchResponse, FaceSearchData, PhotoMatch, BoundingBox,
@@ -102,7 +103,8 @@ async def upload_photo(
     skip_face_detection: Annotated[bool, Form(description="Skip face detection for faster upload")] = False,
     category: Annotated[Optional[str], Form(description="Optional sub-category label, e.g. the folder name (Haldi, Groom Home)")] = None,
     photo_service: PhotoService = Depends(get_photo_service),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
 ) -> PhotoUploadResponse:
     """
     Upload a photo to an event with face detection.
@@ -125,6 +127,19 @@ async def upload_photo(
         f"Photo upload request: filename={file.filename}, event_id={event_id}",
         extra={"uploaded_filename": file.filename, "event_id": event_id}
     )
+
+    # Only into this studio's own events, and within its storage allowance
+    await owned_event(db, event_id, ctx)
+    limit_mb = ctx.studio.storage_limit_mb or 0
+    if limit_mb:
+        from app.services.studio_usage import studio_usage
+        used = (await studio_usage(db, ctx.studio_id))["bytes"]
+        if used + (file.size or 0) > limit_mb * 1024 * 1024:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Your Mad Album storage ({limit_mb // 1024 if limit_mb >= 1024 else limit_mb} "
+                       f"{'GB' if limit_mb >= 1024 else 'MB'}) is full. Delete old events or contact MadTech for more space.",
+            )
     
     # Validate file was provided
     if not file:
@@ -198,7 +213,7 @@ async def upload_photo(
         logger.warning(f"Background face indexing note: {bg_err}")
 
     from app.services.cache import events_list_cache, event_photos_cache
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     event_photos_cache.invalidate(str(event_id))
 
     # Prepare response message
@@ -461,14 +476,14 @@ def _delete_stored_file(file_path: str) -> bool:
     status_code=status.HTTP_200_OK,
     summary="Move photos to a chapter",
 )
-async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends(get_db)):
+async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends(get_db), ctx: StudioContext = Depends(require_studio)):
     from sqlalchemy import select
     from app.models.photo import Photo
     from app.models.event import Event
     from app.services.cache import event_photos_cache
 
     category = (body.category or '').strip() or None
-    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).join(Event, Event.event_id == Photo.event_id).where(Photo.photo_id.in_(body.photo_ids), Event.studio_id == ctx.studio_id))).scalars().all()
 
     event_ids = set()
     for p in photos:
@@ -496,13 +511,16 @@ async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends
     status_code=status.HTTP_200_OK,
     summary="Use this photo as the cover card of its chapter",
 )
-async def set_chapter_cover(photo_id: int, db: AsyncSession = Depends(get_db)):
+async def set_chapter_cover(photo_id: int, db: AsyncSession = Depends(get_db), ctx: StudioContext = Depends(require_studio)):
     from sqlalchemy import select
     from app.models.photo import Photo
     from app.services.cache import event_photos_cache
 
+    from app.models.event import Event
     photo = (await db.execute(
-        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id == photo_id)
+        select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event))
+        .join(Event, Event.event_id == Photo.event_id)
+        .where(Photo.photo_id == photo_id, Event.studio_id == ctx.studio_id)
     )).scalar_one_or_none()
     if photo is None:
         raise HTTPException(status_code=404, detail="Photo not found")
@@ -534,7 +552,7 @@ async def set_chapter_cover(photo_id: int, db: AsyncSession = Depends(get_db)):
     status_code=status.HTTP_200_OK,
     summary="Delete photos permanently (DB rows, face data, guest matches and stored files)",
 )
-async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db)):
+async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db), ctx: StudioContext = Depends(require_studio)):
     import asyncio
     from sqlalchemy import select, delete
     from app.models.photo import Photo
@@ -542,7 +560,7 @@ async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db
     from app.models.guest_match import GuestMatch
     from app.services.cache import event_photos_cache, events_list_cache
 
-    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).where(Photo.photo_id.in_(body.photo_ids)))).scalars().all()
+    photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).join(Event, Event.event_id == Photo.event_id).where(Photo.photo_id.in_(body.photo_ids), Event.studio_id == ctx.studio_id))).scalars().all()
     ids = [p.photo_id for p in photos]
     paths = [p.file_path for p in photos]
     event_ids = {p.event_id for p in photos}
@@ -565,7 +583,7 @@ async def bulk_delete_photos(body: BulkDelete, db: AsyncSession = Depends(get_db
 
     files_deleted = sum(await asyncio.gather(*[asyncio.to_thread(_delete_stored_file, fp) for fp in paths]))
 
-    events_list_cache.invalidate("all")
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     for eid in event_ids:
         event_photos_cache.invalidate(str(eid))
 

@@ -102,10 +102,15 @@ async def _album_payload(db, event: Event) -> dict:
             .order_by(Photo.uploaded_at.asc()).limit(1)
         )).scalar_one_or_none()
 
+    # The album is themed with its own studio's branding
+    from app.models.studio import Studio
+    studio = await db.get(Studio, event.studio_id)
+
     return {
         "success": True,
         "message": "Gallery unlocked successfully",
         "data": {
+            "studio": studio.branding() if studio else None,
             "token": create_gallery_token(event.event_id),
             "event_id": event.event_id,
             "name": event.name,
@@ -154,7 +159,10 @@ async def legacy_invite(access_code: str):
         )).scalar_one_or_none()
     if not event or not event.share_slug:
         raise ValidationError("This invite is not valid. Ask your photographer for the album link.")
-    return {"success": True, "data": {"share_slug": event.share_slug}}
+    from app.models.studio import Studio
+    async with async_session_maker() as db:
+        studio = await db.get(Studio, event.studio_id)
+    return {"success": True, "data": {"share_slug": event.share_slug, "studio_slug": studio.slug if studio else None}}
 
 
 # --- Album downloads ---------------------------------------------------------

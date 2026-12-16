@@ -1,10 +1,10 @@
-"""Apply database migrations and start the DG Album web application."""
+"""Apply database migrations and start the Mad Album web application."""
 import os
 import subprocess
 import sys
 
-if not (os.environ.get("ADMIN_PASSWORD") or os.environ.get("DEMO_PASSWORD")):
-    raise RuntimeError("Set ADMIN_PASSWORD to enable protected photographer access.")
+# Logins live in the database now (studios + owner). First-start accounts come
+# from PLATFORM_OWNER_EMAIL/PASSWORD and ADMIN_PASSWORD; see app/services/bootstrap.py.
 
 subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
 os.execv(

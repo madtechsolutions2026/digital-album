@@ -25,9 +25,12 @@ from sqlalchemy import select, text
 from app.config import get_settings
 from app.logging_config import setup_logging
 from app.middleware import RequestIDMiddleware
-from app.middleware.photographer_access import PhotographerAccessMiddleware
+from app.middleware.access import AccessMiddleware
 from app.api.exception_handlers import register_exception_handlers
-from app.api.routes import photos_router, events_router, jobs_router, gallery_router, guests_router
+from app.api.routes import photos_router, events_router, jobs_router, gallery_router
+from app.api.routes.auth import router as auth_router
+from app.api.routes.studio import router as studio_router
+from app.api.routes.platform import router as platform_router
 from app.api.schemas import HealthCheckResponse, HealthCheckData
 from app.database import close_db, get_db
 from app.models.photo import Photo
@@ -63,6 +66,10 @@ async def lifespan(app: FastAPI):
         # InsightFace model is loaded lazily on first use (see
         # get_face_service) rather than here, so the app can start and pass
         # health checks without waiting on the ~600MB model download/load.
+
+        # First-start logins from environment variables (owner, Shoot @ Sight)
+        from app.services.bootstrap import ensure_initial_accounts
+        await ensure_initial_accounts()
 
         # Log startup complete
         logger.info("Application startup complete")
@@ -129,31 +136,21 @@ def create_app() -> FastAPI:
         lifespan=lifespan
     )
 
-    # Studio sign-in. Locally a missing password falls back to the old demo
-    # login; on a public server (APP_ENV=production) weak or default secrets
-    # stop the app from starting, because the studio can delete every album.
-    studio_username = os.environ.get("ADMIN_USERNAME") or os.environ.get("DEMO_USERNAME") or "shootatsight"
-    studio_password = os.environ.get("ADMIN_PASSWORD") or os.environ.get("DEMO_PASSWORD") or ""
+    # Mad Album sign-in (per-studio logins + MadTech owner). On a public
+    # server (APP_ENV=production) a weak signing secret or owner password stops
+    # the app from starting: either would let anyone into every studio.
     is_production = os.environ.get("APP_ENV", "").strip().lower() == "production"
     if is_production:
-        weak = {"", "123456", "password", "shootatsight", "photographer", "admin"}
         problems = []
-        if len(studio_password) < 12 or studio_password.lower() in weak:
-            problems.append("ADMIN_PASSWORD must be set, at least 12 characters, not a default")
         if settings.JWT_SECRET == "dev-only-insecure-secret-change-me" or len(settings.JWT_SECRET) < 32:
             problems.append("JWT_SECRET must be set to a random value of 32+ characters")
+        owner_pw = os.environ.get("PLATFORM_OWNER_PASSWORD", "")
+        if owner_pw and (len(owner_pw) < 12 or owner_pw.lower() in {"123456", "password", "admin", "madtech"}):
+            problems.append("PLATFORM_OWNER_PASSWORD must be at least 12 characters and not a default")
         if problems:
             raise RuntimeError("Refusing to start in production: " + "; ".join(problems))
-    elif not studio_password:
-        studio_password = "123456"
-        logger.warning("ADMIN_PASSWORD not set: using the local demo password. Never deploy like this.")
-    app.add_middleware(
-        PhotographerAccessMiddleware,
-        username=studio_username,
-        password=studio_password,
-        secret=settings.JWT_SECRET,
-    )
-    
+    app.add_middleware(AccessMiddleware)
+
     # Configure CORS
     if settings.CORS_ORIGINS:
         app.add_middleware(
@@ -181,7 +178,10 @@ def create_app() -> FastAPI:
     app.include_router(events_router)
     app.include_router(jobs_router)
     app.include_router(gallery_router)
-    app.include_router(guests_router)
+    # The guest-selfie sign-up flow was retired; its routes are no longer served.
+    app.include_router(auth_router)
+    app.include_router(studio_router)
+    app.include_router(platform_router)
     logger.info("API routers registered")
     
     # Mount static files for photo serving

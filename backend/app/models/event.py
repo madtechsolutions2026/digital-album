@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from typing import Optional
 
-from sqlalchemy import Integer, String, DateTime, JSON
+from sqlalchemy import Integer, String, DateTime, JSON, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -42,6 +42,15 @@ class Event(Base):
         index=True,
     )
     
+    # Owning studio (Mad Album is multi-studio). Every studio route filters
+    # on this; a studio can never see another studio's events.
+    studio_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("studios.studio_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
     # Event details
     name: Mapped[str] = mapped_column(
         String(255),
