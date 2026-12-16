@@ -107,7 +107,7 @@ const MARQUEE = [
 ];
 function Eyebrow({ children, light }) {
   return (
-    <p className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${light ? 'bg-white/10 text-mt-sky' : 'bg-mt-mist text-mt-blue'}`}>
+    <p className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${light ? 'bg-white/10 text-white/75' : 'bg-lp-stone text-lp-wine'}`}>
       {children}
     </p>
   );
@@ -117,8 +117,8 @@ function SectionTitle({ eyebrow, title, text, light }) {
   return (
     <Reveal className="mx-auto max-w-2xl text-center">
       <Eyebrow light={light}>{eyebrow}</Eyebrow>
-      <h2 className={`mt-4 text-[2rem] font-bold leading-tight md:text-[2.6rem] ${light ? 'text-white' : ''}`}>{title}</h2>
-      {text && <p className={`mt-4 text-[16px] leading-relaxed ${light ? 'text-white/65' : 'text-mt-ink/60'}`}>{text}</p>}
+      <h2 className={`mt-4 font-garamond text-[2.3rem] font-normal leading-tight md:text-[3rem] ${light ? 'text-white' : ''}`}>{title}</h2>
+      {text && <p className={`mt-4 text-[16px] leading-relaxed ${light ? 'text-white/65' : 'text-lp-ink/60'}`}>{text}</p>}
     </Reveal>
   );
 }
@@ -129,7 +129,7 @@ function PhoneAlbum({ theme, studio = 'Lens & Light', couple = ['Ananya', 'Rohan
   const { ink, accent, paper } = theme;
   const tiles = ['#c9b8a6', '#9fb3a8', '#d8c3b5', '#a9a2b8', '#c7a98f', '#b7c4cf'];
   return (
-    <div className={`relative mx-auto w-[260px] rounded-[2.6rem] p-2.5 shadow-[0_40px_80px_-20px_rgba(11,26,51,0.45)] ${onDark ? 'bg-[#2a3b5c] ring-1 ring-white/15' : 'bg-mt-navy'}`}>
+    <div className={`relative mx-auto w-[260px] rounded-[2.6rem] p-2.5 shadow-[0_40px_80px_-20px_rgba(11,26,51,0.45)] ${onDark ? 'bg-[#2a2624] ring-1 ring-white/15' : 'bg-lp-ink'}`}>
       <div className="overflow-hidden rounded-[2.1rem]" style={{ background: paper, ...fade }}>
         <div className="relative h-[250px] overflow-hidden" style={{ background: ink, ...fade }}>
           <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${accent}66, transparent 70%)`, ...fade }} />
@@ -175,24 +175,24 @@ export default function LandingPage() {
   const nav = [['How it works', '#how'], ['Features', '#features'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Contact', '#contact']];
 
   return (
-    <div className="min-h-[100svh] scroll-smooth bg-mt-cream font-sans text-mt-navy antialiased">
+    <div className="min-h-[100svh] scroll-smooth bg-lp-bg font-sans text-lp-ink antialiased">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-mt-ink/5 bg-mt-cream/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-lp-line bg-lp-bg/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           <a href="/" aria-label="Mad Album home"><MadAlbumLogo className="h-7" /></a>
-          <nav className="hidden items-center gap-7 text-sm font-medium text-mt-ink/70 md:flex">
-            {nav.map(([label, href]) => <a key={href} href={href} className="hover:text-mt-blue">{label}</a>)}
+          <nav className="hidden items-center gap-7 text-sm font-medium text-lp-ink/70 md:flex">
+            {nav.map(([label, href]) => <a key={href} href={href} className="hover:text-lp-wine">{label}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            <a href="/login" className="hidden rounded-xl px-3 py-2 text-sm font-semibold hover:bg-mt-mist sm:block">Sign in</a>
-            <a href={WA_DEMO} target="_blank" rel="noreferrer" className="rounded-xl bg-mt-navy px-4 py-2 text-sm font-semibold text-white hover:bg-mt-ink">Book a demo</a>
-            <button onClick={() => setMenu(!menu)} className="rounded-lg p-2 hover:bg-mt-mist md:hidden" aria-label="Menu">
+            <a href="/login" className="hidden rounded-full px-3 py-2 text-sm font-semibold hover:bg-lp-stone sm:block">Sign in</a>
+            <a href={WA_DEMO} target="_blank" rel="noreferrer" className="rounded-full bg-lp-ink px-4 py-2 text-sm font-semibold text-white hover:bg-lp-ink2">Book a demo</a>
+            <button onClick={() => setMenu(!menu)} className="rounded-lg p-2 hover:bg-lp-stone md:hidden" aria-label="Menu">
               {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
         {menu && (
-          <nav className="border-t border-mt-ink/5 px-5 py-3 md:hidden">
+          <nav className="border-t border-lp-line px-5 py-3 md:hidden">
             {[...nav, ['Sign in', '/login']].map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenu(false)} className="block py-2.5 text-[15px] font-medium">{label}</a>
             ))}
@@ -202,38 +202,38 @@ export default function LandingPage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-mt-sky/15 via-mt-gold/15 to-transparent blur-3xl" />
+        <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-lp-stone via-lp-warm to-transparent blur-3xl" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-14 md:grid-cols-[1.15fr_1fr] md:pt-20">
           <Reveal className="text-center md:text-left">
             <Eyebrow>For wedding photo studios</Eyebrow>
-            <h1 className="mt-5 text-[2.5rem] font-bold leading-[1.06] tracking-tight md:text-[3.7rem]">
+            <h1 className="mt-5 font-garamond text-[2.9rem] font-normal leading-[1.04] tracking-[-0.01em] md:text-[4.1rem]">
               Every guest finds their photos with{' '}
-              <span className="ma-shine bg-gradient-to-r from-mt-blue via-mt-sky to-mt-blue bg-clip-text text-transparent">one selfie</span>
+              <span className="italic text-lp-wine">one selfie</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-mt-ink/65 md:mx-0">
+            <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-lp-ink/65 md:mx-0">
               Mad Album turns each wedding into an online album in your studio's name, logo and colours. Share one link; guests take a selfie and download every photo they're in.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
-              <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-mt-blue to-mt-sky px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-mt-blue/25 transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-xl hover:shadow-mt-blue/30">
+              <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
                 <MessageCircle size={17} /> Book a free demo
               </a>
-              <a href="#pricing" className="flex items-center gap-2 rounded-xl border border-mt-ink/15 bg-white px-6 py-3.5 text-sm font-semibold hover:bg-mt-mist">
+              <a href="#pricing" className="flex items-center gap-2 rounded-full border border-lp-line2 bg-white px-6 py-3.5 text-sm font-semibold hover:bg-lp-stone">
                 See pricing <ArrowRight size={16} />
               </a>
             </div>
-            <p className="mt-6 text-[13px] text-mt-ink/50">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
+            <p className="mt-6 text-[13px] text-lp-ink/50">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
           </Reveal>
 
           <div className="relative">
             <div className="ma-bob"><PhoneAlbum theme={THEME_PRESETS[1]} scanning /></div>
-            <div className="ma-bob-slow absolute -left-2 top-16 hidden w-48 rounded-2xl border border-mt-ink/5 bg-white p-3.5 shadow-soft-xl sm:block md:-left-6">
+            <div className="ma-bob-slow absolute -left-2 top-16 hidden w-48 rounded-2xl border border-lp-line bg-white p-3.5 shadow-soft-xl sm:block md:-left-6">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-mt-mist text-mt-blue"><ScanFace size={18} /></span>
-                <div><p className="text-[13px] font-bold tabular-nums">{found} photos found</p><p className="text-[11px] text-mt-ink/50">from one selfie</p></div>
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-lp-stone text-lp-wine"><ScanFace size={18} /></span>
+                <div><p className="text-[13px] font-bold tabular-nums">{found} photos found</p><p className="text-[11px] text-lp-ink/50">from one selfie</p></div>
               </div>
             </div>
-            <div className="ma-bob absolute -right-2 bottom-20 hidden rounded-2xl border border-mt-ink/5 bg-white p-3 shadow-soft-xl sm:block md:-right-4">
-              <p className="text-[11px] font-semibold text-mt-ink/50">Studio colours</p>
+            <div className="ma-bob absolute -right-2 bottom-20 hidden rounded-2xl border border-lp-line bg-white p-3 shadow-soft-xl sm:block md:-right-4">
+              <p className="text-[11px] font-semibold text-lp-ink/50">Studio colours</p>
               <div className="mt-2 flex gap-1.5">
                 {THEME_PRESETS.slice(0, 5).map((t) => <span key={t.id} className="h-5 w-5 rounded-full border border-black/5" style={{ background: t.ink }} />)}
               </div>
@@ -243,29 +243,29 @@ export default function LandingPage() {
       </section>
 
       {/* Event types strip */}
-      <div className="overflow-hidden border-y border-mt-ink/5 bg-white py-4">
+      <div className="overflow-hidden border-y border-lp-line bg-white py-4">
         <div className="ma-marquee flex w-max gap-10 pr-10">
           {[...MARQUEE, ...MARQUEE].map(([Icon, label], i) => (
-            <span key={i} className="flex items-center gap-2.5 whitespace-nowrap text-[15px] font-semibold text-mt-ink/55">
-              <Icon size={16} className="text-mt-gold" /> {label}
+            <span key={i} className="flex items-center gap-2.5 whitespace-nowrap text-[15px] font-semibold text-lp-ink/55">
+              <Icon size={16} className="text-lp-muted" /> {label}
             </span>
           ))}
         </div>
       </div>
 
       {/* How it works */}
-      <section id="how" className="scroll-mt-20 bg-mt-sand py-20">
+      <section id="how" className="scroll-mt-20 bg-lp-warm py-20">
         <div className="mx-auto max-w-6xl px-5">
           <SectionTitle eyebrow="How it works" title="From camera to every guest's phone" text="Four steps, and the selfie search runs on its own." />
           <div className="mt-12 grid gap-5 md:grid-cols-4">
             {STEPS.map((s, i) => (
-              <Reveal key={s.title} delay={i * 110} className="rounded-2xl border border-mt-ink/5 bg-white p-6 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
+              <Reveal key={s.title} delay={i * 110} className="rounded-2xl border border-lp-line bg-white p-6 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg">
                 <div className="flex items-center justify-between">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-mt-blue to-mt-sky text-white"><s.icon size={20} /></span>
-                  <span className="text-3xl font-bold text-mt-ink/10">0{i + 1}</span>
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-lp-wine text-white"><s.icon size={20} /></span>
+                  <span className="text-3xl font-bold text-lp-ink/10">0{i + 1}</span>
                 </div>
                 <h3 className="mt-5 text-[17px] font-bold">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-mt-ink/60">{s.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-lp-ink/60">{s.text}</p>
               </Reveal>
             ))}
           </div>
@@ -278,10 +278,10 @@ export default function LandingPage() {
           <SectionTitle eyebrow="Features" title="Everything a wedding album needs" />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => (
-              <Reveal key={f.title} delay={(i % 3) * 100} className="group rounded-2xl border border-mt-ink/8 bg-white p-6 transition duration-300 hover:-translate-y-0.5 hover:border-mt-blue/25 hover:shadow-soft-lg">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-mt-mist text-mt-blue transition group-hover:bg-mt-blue group-hover:text-white"><f.icon size={20} /></span>
+              <Reveal key={f.title} delay={(i % 3) * 100} className="group rounded-2xl border border-lp-line bg-white p-6 transition duration-300 hover:-translate-y-0.5 hover:border-lp-wine/25 hover:shadow-soft-lg">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-lp-stone text-lp-wine transition group-hover:bg-lp-wine group-hover:text-white"><f.icon size={20} /></span>
                 <h3 className="mt-5 text-[17px] font-bold">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-mt-ink/60">{f.text}</p>
+                <p className="mt-2 text-sm leading-relaxed text-lp-ink/60">{f.text}</p>
               </Reveal>
             ))}
           </div>
@@ -289,18 +289,18 @@ export default function LandingPage() {
       </section>
 
       {/* Your brand */}
-      <section className="bg-mt-navy py-20 text-white">
+      <section className="bg-lp-ink py-20 text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 md:grid-cols-2">
           <Reveal>
             <Eyebrow light>Your brand</Eyebrow>
-            <h2 className="mt-4 text-[2rem] font-bold leading-tight md:text-[2.6rem]">Your studio's album, not ours</h2>
+            <h2 className="mt-4 font-garamond text-[2.3rem] font-normal leading-tight md:text-[3rem]">Your studio's album, not ours</h2>
             <p className="mt-4 max-w-md text-[16px] leading-relaxed text-white/65">
               Pick a look or set your own colours. Your logo, name, WhatsApp and Instagram appear on every album you share. Try it:
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               {THEME_PRESETS.map((t) => (
                 <button key={t.id} onClick={() => setTheme(t)}
-                  className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${theme.id === t.id ? 'border-mt-sky bg-white/10' : 'border-white/15 hover:border-white/40'}`}>
+                  className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${theme.id === t.id ? 'border-lp-line2 bg-white/10' : 'border-white/15 hover:border-white/40'}`}>
                   <span className="flex -space-x-1">
                     <span className="h-4 w-4 rounded-full border border-white/40" style={{ background: t.ink }} />
                     <span className="h-4 w-4 rounded-full border border-white/40" style={{ background: t.accent }} />
@@ -318,17 +318,17 @@ export default function LandingPage() {
       <section className="py-20">
         <div className="mx-auto max-w-4xl px-5">
           <SectionTitle eyebrow="Why switch" title="Better than a Drive link" text="Most studios still send a folder link. Here's what your clients get instead." />
-          <Reveal className="mt-10 overflow-hidden rounded-2xl border border-mt-ink/8 bg-white">
-            <div className="grid grid-cols-[1fr_7rem_7rem] bg-mt-sand/70 px-5 py-3.5 text-[13px] font-bold sm:grid-cols-[1fr_9rem_9rem]">
+          <Reveal className="mt-10 overflow-hidden rounded-2xl border border-lp-line bg-white">
+            <div className="grid grid-cols-[1fr_7rem_7rem] bg-lp-stone/70 px-5 py-3.5 text-[13px] font-bold sm:grid-cols-[1fr_9rem_9rem]">
               <span />
-              <span className="text-center text-mt-blue">Mad Album</span>
-              <span className="text-center text-mt-ink/50">Drive link</span>
+              <span className="text-center text-lp-wine">Mad Album</span>
+              <span className="text-center text-lp-ink/50">Drive link</span>
             </div>
             {COMPARE.map(([label, a, b]) => (
-              <div key={label} className="grid grid-cols-[1fr_7rem_7rem] items-center border-t border-mt-ink/5 px-5 py-3.5 text-sm sm:grid-cols-[1fr_9rem_9rem]">
+              <div key={label} className="grid grid-cols-[1fr_7rem_7rem] items-center border-t border-lp-line px-5 py-3.5 text-sm sm:grid-cols-[1fr_9rem_9rem]">
                 <span>{label}</span>
-                <span className="flex justify-center">{a === true ? <Check className="text-mt-blue" size={18} /> : a}</span>
-                <span className="flex justify-center text-center text-[12px] text-mt-ink/45">{b === false ? <Minus size={18} /> : b}</span>
+                <span className="flex justify-center">{a === true ? <Check className="text-lp-wine" size={18} /> : a}</span>
+                <span className="flex justify-center text-center text-[12px] text-lp-ink/45">{b === false ? <Minus size={18} /> : b}</span>
               </div>
             ))}
           </Reveal>
@@ -336,36 +336,36 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="scroll-mt-20 bg-mt-sand py-20">
+      <section id="pricing" className="scroll-mt-20 bg-lp-warm py-20">
         <div className="mx-auto max-w-6xl px-5">
           <SectionTitle eyebrow="Pricing" title="Simple plans for every studio" text="Each event ID is one album, active for 12 months. Rename it and make a new link for your next client whenever you like." />
           <div className="mt-12 grid gap-5 lg:grid-cols-3">
             {PLANS.map((p, i) => (
-              <Reveal key={p.name} delay={i * 110} className={`relative flex flex-col rounded-3xl p-7 transition duration-300 hover:-translate-y-1 ${p.popular ? 'bg-mt-navy text-white shadow-soft-xl lg:-my-3 lg:py-10' : 'border border-mt-ink/8 bg-white shadow-soft'}`}>
-                {p.popular && <span className="absolute -top-3 left-7 rounded-full bg-gradient-to-r from-mt-blue to-mt-sky px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">Most popular</span>}
+              <Reveal key={p.name} delay={i * 110} className={`relative flex flex-col rounded-3xl p-7 transition duration-300 hover:-translate-y-1 ${p.popular ? 'bg-lp-ink text-white shadow-soft-xl lg:-my-3 lg:py-10' : 'border border-lp-line bg-white shadow-soft'}`}>
+                {p.popular && <span className="absolute -top-3 left-7 rounded-full bg-lp-wine px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">Most popular</span>}
                 <h3 className="text-lg font-bold">{p.name}</h3>
-                <p className={`mt-1 text-sm ${p.popular ? 'text-white/60' : 'text-mt-ink/55'}`}>{p.pitch}</p>
+                <p className={`mt-1 text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/55'}`}>{p.pitch}</p>
                 <p className="mt-6 flex items-end gap-2">
-                  <span className="text-[2.6rem] font-bold leading-none">{p.price}</span>
-                  <span className={`pb-1 text-sm ${p.popular ? 'text-white/60' : 'text-mt-ink/50'}`}>{p.per}</span>
+                  <span className="font-garamond text-[2.9rem] font-medium leading-none">{p.price}</span>
+                  <span className={`pb-1 text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/50'}`}>{p.per}</span>
                 </p>
                 <ul className="mt-7 flex-1 space-y-3 text-sm">
                   {p.items.map((it) => (
-                    <li key={it} className="flex gap-2.5"><Check size={17} className={`mt-px shrink-0 ${p.popular ? 'text-mt-sky' : 'text-mt-blue'}`} />{it}</li>
+                    <li key={it} className="flex gap-2.5"><Check size={17} className={`mt-px shrink-0 ${p.popular ? 'text-lp-line2' : 'text-lp-wine'}`} />{it}</li>
                   ))}
                 </ul>
                 <a href={wa(`Hi Madhu, I'm interested in the Mad Album ${p.name} plan (${p.price}).`)} target="_blank" rel="noreferrer"
-                  className={`mt-8 rounded-xl py-3 text-center text-sm font-bold ${p.popular ? 'bg-gradient-to-r from-mt-blue to-mt-sky text-white hover:brightness-110' : 'border border-mt-ink/15 hover:bg-mt-mist'}`}>
+                  className={`mt-8 rounded-full py-3 text-center text-sm font-bold ${p.popular ? 'bg-lp-wine text-white hover:bg-lp-wine2' : 'border border-lp-line2 hover:bg-lp-stone'}`}>
                   Get {p.name}
                 </a>
               </Reveal>
             ))}
           </div>
-          <div className="mx-auto mt-10 flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl border border-mt-ink/8 bg-white px-6 py-4 text-sm sm:flex-row">
+          <div className="mx-auto mt-10 flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl border border-lp-line bg-white px-6 py-4 text-sm sm:flex-row">
             <span><b>Need more?</b> Add 10,000 photo uploads any time for <b>₹699</b>.</span>
-            <span className="text-mt-ink/50">Prices plus GST as applicable.</span>
+            <span className="text-lp-ink/50">Prices plus GST as applicable.</span>
           </div>
-          <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-mt-ink/50">
+          <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-lp-ink/50">
             All plans include selfie search, your branding, chapters, full-quality downloads, QR codes and WhatsApp support.
           </p>
         </div>
@@ -375,15 +375,15 @@ export default function LandingPage() {
       <section id="faq" className="scroll-mt-20 py-20">
         <div className="mx-auto max-w-3xl px-5">
           <SectionTitle eyebrow="FAQ" title="Questions studios ask" />
-          <div className="mt-10 divide-y divide-mt-ink/8 rounded-2xl border border-mt-ink/8 bg-white">
+          <div className="mt-10 divide-y divide-lp-line rounded-2xl border border-lp-line bg-white">
             {FAQ.map(([q, a], i) => (
               <div key={q}>
                 <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-[15px] font-semibold">
                   {q}
-                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full bg-mt-mist text-mt-blue transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`}>{open === i ? <Minus size={15} /> : <Plus size={15} />}</span>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lp-stone text-lp-wine transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`}>{open === i ? <Minus size={15} /> : <Plus size={15} />}</span>
                 </button>
                 <div className={`grid transition-all duration-300 ${open === i ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                  <p className="-mt-1 overflow-hidden px-6 text-sm leading-relaxed text-mt-ink/60"><span className="block pb-5">{a}</span></p>
+                  <p className="-mt-1 overflow-hidden px-6 text-sm leading-relaxed text-lp-ink/60"><span className="block pb-5">{a}</span></p>
                 </div>
               </div>
             ))}
@@ -393,29 +393,29 @@ export default function LandingPage() {
 
       {/* Contact */}
       <section id="contact" className="scroll-mt-20 px-5 pb-20">
-        <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-mt-navy to-mt-ink px-7 py-14 text-white md:px-14">
-          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-mt-blue/30 blur-3xl" />
+        <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-lp-ink to-lp-ink2 px-7 py-14 text-white md:px-14">
+          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-lp-wine/30 blur-3xl" />
           <div className="relative grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
-              <h2 className="text-[2rem] font-bold leading-tight md:text-[2.5rem]">See Mad Album on one of your weddings</h2>
+              <h2 className="font-garamond text-[2.3rem] font-normal leading-tight md:text-[2.9rem]">See Mad Album on one of your weddings</h2>
               <p className="mt-4 max-w-lg text-white/65">Send us a message and we'll set up your studio account and walk you through your first album.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-mt-blue to-mt-sky px-6 py-3.5 text-sm font-bold hover:brightness-110">
+                <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold hover:bg-lp-wine2">
                   <MessageCircle size={17} /> WhatsApp us
                 </a>
-                <a href={PHONE_TEL} className="flex items-center gap-2 rounded-xl border border-white/20 px-6 py-3.5 text-sm font-semibold hover:bg-white/10">
+                <a href={PHONE_TEL} className="flex items-center gap-2 rounded-full border border-white/20 px-6 py-3.5 text-sm font-semibold hover:bg-white/10">
                   <Phone size={16} /> Call {PHONE_DISPLAY}
                 </a>
               </div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-mt-sky">Talk to the founder</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-lp-line2">Talk to the founder</p>
               <p className="mt-3 text-xl font-bold">{OWNER}</p>
               <p className="text-sm text-white/55">Founder, MadTech Solutions · Hyderabad</p>
               <div className="mt-5 space-y-3 text-sm">
-                <a href={PHONE_TEL} className="flex items-center gap-3 hover:text-mt-sky"><Phone size={16} className="text-mt-sky" /> {PHONE_DISPLAY}</a>
-                <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:text-mt-sky"><MessageCircle size={16} className="text-mt-sky" /> WhatsApp {PHONE_DISPLAY}</a>
-                <a href={`mailto:${MAD_ALBUM.email}?subject=Mad%20Album%20for%20my%20studio`} className="flex items-center gap-3 break-all hover:text-mt-sky"><Mail size={16} className="shrink-0 text-mt-sky" /> {MAD_ALBUM.email}</a>
+                <a href={PHONE_TEL} className="flex items-center gap-3 hover:text-lp-line2"><Phone size={16} className="text-lp-line2" /> {PHONE_DISPLAY}</a>
+                <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-3 hover:text-lp-line2"><MessageCircle size={16} className="text-lp-line2" /> WhatsApp {PHONE_DISPLAY}</a>
+                <a href={`mailto:${MAD_ALBUM.email}?subject=Mad%20Album%20for%20my%20studio`} className="flex items-center gap-3 break-all hover:text-lp-line2"><Mail size={16} className="shrink-0 text-lp-line2" /> {MAD_ALBUM.email}</a>
               </div>
             </div>
           </div>
@@ -423,7 +423,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-mt-navy text-white">
+      <footer className="bg-lp-ink text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 md:flex-row md:items-start md:justify-between">
           <div>
             <MadAlbumLogo light className="h-7" />
