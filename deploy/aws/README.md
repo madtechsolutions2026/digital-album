@@ -1,6 +1,8 @@
-# Digital Album on AWS (free tier)
+# Mad Album on AWS (free tier)
 
-One EC2 **t3.micro** (free-tier eligible, 1 GB RAM) runs the album, its
+Mad Album is MadTech's album service for photo studios: each studio signs in
+with its own account and its albums show its own name, logo and colours.
+One EC2 **t3.micro** (free-tier eligible, 1 GB RAM) runs the app, its
 PostgreSQL + pgvector database and HTTPS, all in Docker. Photos are kept on
 the server's disk.
 
@@ -12,19 +14,29 @@ Connect with **EC2 Instance Connect** (browser terminal) and paste:
 curl -fsSL https://raw.githubusercontent.com/madtechsolutions2026/digital-album/main/deploy/aws/setup.sh | sudo bash
 ```
 
-It prints the album address (`https://album.<ip>.sslip.io` until a real domain
-is set). Studio: `/admin`, user `shootatsight`; password:
-`sudo grep ADMIN_PASSWORD /opt/digital-album/deploy/aws/.env.aws`.
+It prints the address (`https://album.<ip>.sslip.io` until a real domain is
+set) and the two logins. Everyone signs in at `/login`:
 
-## Own domain (e.g. album.shootatsight.com)
+| Who | Email | Password |
+| --- | --- | --- |
+| MadTech owner (adds studios at `/platform`) | `PLATFORM_OWNER_EMAIL` | `sudo grep PLATFORM_OWNER_PASSWORD /opt/digital-album/deploy/aws/.env.aws` |
+| Shoot @ Sight studio (`/admin`) | connect@shootatsightweddings.com | `sudo grep ADMIN_PASSWORD /opt/digital-album/deploy/aws/.env.aws` |
 
-Add an **A record** at the domain's DNS (BigRock) pointing to the server's
-Elastic IP, then on the server:
+## Adding a studio
+
+Sign in as the owner, open **Add studio**, and send the studio the welcome
+message it shows (the password is shown once; **Reset password** makes a new
+one). Pause a studio that hasn't paid: its console locks, its albums stay
+open for its clients. Album links look like
+`https://<domain>/<studio>/<album>`; older `/e/<album>` links still work.
+
+## Own domain (madalbum.madtechsolutions.tech)
+
+Add an **A record** for `madalbum` at the domain's DNS, pointing to the
+server's IP, wait until it resolves, then on the server:
 
 ```bash
-cd /opt/digital-album/deploy/aws
-sudo sed -i 's/^ALBUM_DOMAIN=.*/ALBUM_DOMAIN=album.shootatsight.com/; s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://album.shootatsight.com#' .env.aws
-sudo docker compose --env-file .env.aws up -d
+curl -fsSL https://raw.githubusercontent.com/madtechsolutions2026/digital-album/main/deploy/aws/setup.sh | sudo DOMAIN=madalbum.madtechsolutions.tech bash
 ```
 
 ## Everyday commands (in /opt/digital-album/deploy/aws, with sudo)

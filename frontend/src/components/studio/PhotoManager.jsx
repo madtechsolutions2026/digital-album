@@ -46,7 +46,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
             key={f.key}
             onClick={() => setFilter(f.key)}
             className={`album-focus shrink-0 h-8 px-3 rounded-full text-xs transition-colors ${
-              filter === f.key ? 'bg-[#4a3b32] text-white' : 'bg-[#f0edea] text-[#201e1b]/70'
+              filter === f.key ? 'bg-kumkum text-white' : 'bg-[#f0edea] text-[#201e1b]/70'
             }`}
           >
             {f.label} <span className="opacity-60">{f.count}</span>
@@ -70,17 +70,17 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
               >
                 <img src={sized(p.file_path, 640)} onError={fallbackTo(p.file_path)} alt="" loading="lazy" className={`w-full h-full object-cover transition-transform ${on ? 'scale-90 rounded-md' : ''}`} />
                 {on && (
-                  <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#d9d0c8] text-[#1e1813] flex items-center justify-center">
+                  <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#d9d0c8] text-ink flex items-center justify-center">
                     <Check className="w-4 h-4" />
                   </span>
                 )}
                 {p.photo_metadata?.chapter_cover && (
-                  <span className="absolute top-1.5 right-1.5 px-2 h-5 rounded-full bg-white/90 text-[#1e1813] text-[0.65rem] inline-flex items-center gap-1">
+                  <span className="absolute top-1.5 right-1.5 px-2 h-5 rounded-full bg-white/90 text-ink text-[0.65rem] inline-flex items-center gap-1">
                     <BookImage className="w-3 h-3" /> {p.category} cover
                   </span>
                 )}
                 {isCover && (
-                  <span className="absolute bottom-1.5 left-1.5 px-2 h-5 rounded-full bg-[#1e1813]/85 text-white text-[0.65rem] inline-flex items-center gap-1">
+                  <span className="absolute bottom-1.5 left-1.5 px-2 h-5 rounded-full bg-ink/85 text-white text-[0.65rem] inline-flex items-center gap-1">
                     <Star className="w-3 h-3 fill-[#d9d0c8] text-[#d9d0c8]" /> Cover
                   </span>
                 )}
@@ -92,7 +92,7 @@ export default function PhotoManager({ photos, chapters, coverUrl, onMove, onDel
 
       {/* Selection action bar */}
       {ids.length > 0 && (
-        <div className="fixed z-50 inset-x-3 bottom-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[40rem] rounded-2xl bg-[#1e1813] text-white shadow-2xl p-3 pb-safe md:pb-3">
+        <div className="fixed z-50 inset-x-3 bottom-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[40rem] rounded-2xl bg-ink text-white shadow-2xl p-3 pb-safe md:pb-3">
           {confirmDelete ? (
             <div className="flex items-center gap-2">
               <p className="flex-1 text-sm px-1">Delete {ids.length} photo{ids.length > 1 ? 's' : ''} permanently? This removes the files too.</p>

@@ -1,40 +1,95 @@
-// Studio branding shown on every client album and in the admin.
-// Edit these to change the logo, name and contact buttons everywhere.
-// Leave a contact field empty ('') to hide that button.
-export const STUDIO = {
-  name: 'Shoot @ Sight',
-  tagline: 'Wedding photographers & filmmakers',
-  logo: 'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/logo_1.webp',
+// Studio branding, loaded at runtime (Mad Album is multi-studio).
+//
+// STUDIO is filled by applyStudio() from the server: the signed-in studio
+// in the console, or the album's own studio on a client album. Components
+// read it at render time, so call applyStudio() before rendering.
 
-  // Contact - shown in the album's closing section. Leave a field empty ('') to hide it.
-  whatsapp: '919900233338', // digits with country code
-  phone: '+91 99002 33338',
-  email: 'connect@shootatsightweddings.com',
-  instagram: 'shootatsightweddings', // handle without @
-  website: 'https://www.shootatsightweddings.com',
-  contactPage: 'https://www.shootatsightweddings.com/contact',
-
-  // Custom domain connected to the R2 bucket (Cloudflare > R2 > bucket > Settings >
-  // Custom Domains), e.g. 'https://photos.shootatsightweddings.com'. When set, photos
-  // load from it instead of the rate-limited pub-....r2.dev address - much faster,
-  // and cached by Cloudflare. Leave '' to keep using r2.dev.
-  mediaDomain: '',
-
-  // Studio photos (from the website) used as backgrounds in the studio console
-  backdrops: {
-    landscape: [
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/NAVEEN%20AND%20KATE/SYD08467.webp',
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/_DSC3521_-_Copy.webp',
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/KRP_9777.webp',
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/2S9A3065.webp',
-    ],
-    portrait: [
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/SAS_3280.webp',
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/NGD_4961.webp',
-      'https://pub-53f55a87e6f64c51862dbd0fa933eee1.r2.dev/common/_I3A6612.webp',
-    ],
-  },
+export const MAD_ALBUM = {
+  name: 'Mad Album',
+  by: 'MadTech Solutions',
+  tagline: 'Make anything digital',
+  email: 'madtechsolutions.in@gmail.com',
 };
+
+export const STUDIO = {
+  slug: '',
+  name: 'Mad Album',
+  tagline: '',
+  logo: '',
+  whatsapp: '',
+  phone: '',
+  email: '',
+  instagram: '',
+  website: '',
+  contactPage: '',
+  mediaDomain: '',
+  theme: {},
+  backdrops: { landscape: [], portrait: [] },
+};
+
+// Ready-made looks for the settings page. ink = headings and buttons,
+// accent = highlights, paper = background.
+export const THEME_PRESETS = [
+  { id: 'classic-gold', label: 'Classic gold', ink: '#1e1813', accent: '#c6a15b', paper: '#fdf8f3' },
+  { id: 'royal-maroon', label: 'Royal maroon', ink: '#3b0d16', accent: '#c9973f', paper: '#fbf5ef' },
+  { id: 'emerald', label: 'Emerald', ink: '#0f2e25', accent: '#b8955a', paper: '#f6f8f3' },
+  { id: 'midnight', label: 'Midnight blue', ink: '#101b33', accent: '#c9a96e', paper: '#f6f7fb' },
+  { id: 'rose', label: 'Rose', ink: '#3a1f28', accent: '#c47a8a', paper: '#fdf6f6' },
+  { id: 'mono', label: 'Black & white', ink: '#111111', accent: '#8a8a8a', paper: '#ffffff' },
+];
+
+const DEFAULT_THEME = THEME_PRESETS[0];
+
+function rgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mix(a, b, t) {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
+}
+
+/** Set the CSS colour variables for a theme {ink, accent, paper}. */
+export function applyTheme(theme = {}) {
+  const ink = rgb(theme.ink) || rgb(DEFAULT_THEME.ink);
+  const accent = rgb(theme.accent) || rgb(DEFAULT_THEME.accent);
+  const paper = rgb(theme.paper) || rgb(DEFAULT_THEME.paper);
+  const vars = {
+    '--ink': ink,
+    '--ink-soft': mix(ink, paper, 0.22),
+    '--accent': accent,
+    '--paper': paper,
+    '--paper-deep': mix(mix(paper, accent, 0.12), ink, 0.04),
+  };
+  const root = document.documentElement.style;
+  Object.entries(vars).forEach(([k, v]) => root.setProperty(k, v.join(' ')));
+}
+
+/** Load a studio's branding (from the API) into STUDIO and the page theme. */
+export function applyStudio(branding) {
+  if (!branding) return;
+  const contact = branding.contact || {};
+  Object.assign(STUDIO, {
+    slug: branding.slug || '',
+    name: branding.name || 'Mad Album',
+    tagline: branding.tagline || '',
+    logo: branding.logo || '',
+    whatsapp: contact.whatsapp || '',
+    phone: contact.phone || '',
+    email: contact.email || '',
+    instagram: contact.instagram || '',
+    website: contact.website || '',
+    contactPage: contact.contactPage || '',
+    theme: branding.theme || {},
+    backdrops: {
+      landscape: branding.backdrops?.landscape || [],
+      portrait: branding.backdrops?.portrait || [],
+    },
+  });
+  applyTheme(STUDIO.theme);
+}
 
 // Suggested chapter names in the admin "Add chapter" picker.
 export const CHAPTER_SUGGESTIONS = [

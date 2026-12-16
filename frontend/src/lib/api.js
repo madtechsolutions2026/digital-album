@@ -5,6 +5,8 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'htt
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  // Studio and owner sign-in is an HttpOnly cookie
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -20,7 +22,7 @@ function resolveMedia(data) {
   if (!data || typeof data !== 'object') return data;
   if (Array.isArray(data)) return data.map(resolveMedia);
   for (const [key, value] of Object.entries(data)) {
-    if ((key === 'file_path' || key === 'cover_photo' || key === 'cover_url' || key === 'selfie_path' || key === 'selfieUrl' || key === 'photoUrl') && typeof value === 'string') {
+    if ((key === 'file_path' || key === 'logo' || key === 'cover_photo' || key === 'cover_url' || key === 'selfie_path' || key === 'selfieUrl' || key === 'photoUrl') && typeof value === 'string') {
       data[key] = mediaUrl(value);
     } else if (value && typeof value === 'object') {
       data[key] = resolveMedia(value);
@@ -33,8 +35,22 @@ api.interceptors.response.use(response => {
   response.data = resolveMedia(response.data);
   return response;
 }, error => {
+  // Signed out (or session ended) while in the console: back to sign-in
+  const path = window.location.pathname;
+  const status = error?.response?.status;
+  if (status === 401 && (path.startsWith('/admin') || path.startsWith('/platform'))) {
+    window.location.assign('/login');
+  }
   return Promise.reject(error);
 });
+
+/** The server's error text for a failed request, or a fallback. */
+export function errorText(error, fallback = 'Something went wrong. Please try again.') {
+  const d = error?.response?.data?.detail;
+  if (typeof d === 'string') return d;
+  if (Array.isArray(d) && d[0]?.msg) return d[0].msg.replace(/^Value error, /, '');
+  return fallback;
+}
 
 function galleryAuthHeader() {
   const session = getGallerySession();
@@ -47,7 +63,6 @@ export const eventsAPI = {
   getById: (id) => api.get(`/api/events/${id}`),
   getFolders: (id) => api.get(`/api/events/${id}/folders`),
   delete: (id) => api.delete(`/api/events/${id}`),
-  purgeAll: () => api.post('/api/events/purge-all-data'),
   update: (id, data) => api.patch(`/api/events/${id}`, data),
   photos: (id) => api.get(`/api/events/${id}/photos`),
   processFaces: (id) => api.post(`/api/events/${id}/process-faces`),
@@ -117,3 +132,28 @@ export const guestsAPI = {
 export default api;
 
 export { API_BASE_URL };
+
+export const authAPI = {
+  login: (email, password) => api.post('/api/auth/login', { email, password }),
+  logout: () => api.post('/api/auth/logout'),
+  me: () => api.get('/api/auth/me'),
+};
+
+export const studioAPI = {
+  me: () => api.get('/api/studio/me'),
+  updateBranding: (data) => api.patch('/api/studio/branding', data),
+  uploadLogo: (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post('/api/studio/logo', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  changePassword: (current_password, new_password) =>
+    api.post('/api/studio/password', { current_password, new_password }),
+};
+
+export const platformAPI = {
+  studios: () => api.get('/api/platform/studios'),
+  createStudio: (data) => api.post('/api/platform/studios', data),
+  updateStudio: (id, data) => api.patch(`/api/platform/studios/${id}`, data),
+  resetPassword: (id) => api.post(`/api/platform/studios/${id}/reset-password`),
+};

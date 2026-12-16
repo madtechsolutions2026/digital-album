@@ -28,6 +28,7 @@ _PUBLIC_API = (
     ("POST", re.compile(r"^/api/auth/login/?$")),
     ("POST", re.compile(r"^/api/auth/logout/?$")),
     ("GET", re.compile(r"^/api/auth/me/?$")),
+    ("GET", re.compile(r"^/api/auth/logout-redirect/?$")),
 )
 
 

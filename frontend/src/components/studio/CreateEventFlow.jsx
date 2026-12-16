@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X, Plus, ArrowUp, ArrowDown, Check, Upload, BookImage, ChevronLeft } from 'lucide-react';
 import ShareCard from './ShareCard';
 import { eventsAPI } from '../../lib/api';
+import StudioLogo from '../ui/StudioLogo';
 import { STUDIO, CHAPTER_SUGGESTIONS } from '../../config/studio';
 
 const STARTER = ['Haldi', 'Mehendi', 'Wedding', 'Reception'];
@@ -75,7 +76,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 40, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-        className="relative w-full sm:max-w-4xl max-h-[94svh] overflow-hidden rounded-t-[1.75rem] sm:rounded-[1.75rem] bg-[#faf6f0] shadow-2xl flex"
+        className="relative w-full sm:max-w-4xl max-h-[94svh] overflow-hidden rounded-t-[1.75rem] sm:rounded-[1.75rem] bg-porcelain shadow-2xl flex"
       >
         {/* Form side */}
         <div className="flex-1 min-w-0 overflow-y-auto p-6 sm:p-8">
@@ -96,7 +97,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 onSubmit={(e) => { e.preventDefault(); if (detailsValid) setStep('chapters'); }}
                 className="mt-6"
               >
-                <h2 className="display-font text-[1.9rem] leading-tight text-[#1e1813]">New event</h2>
+                <h2 className="display-font text-[1.9rem] leading-tight text-ink">New event</h2>
                 <p className="mt-1 text-sm text-[#7d7874]">This is what your client sees on the album cover.</p>
 
                 <div className="mt-6 space-y-4">
@@ -122,7 +123,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
 
             {step === 'chapters' && (
               <motion.div key="chapters" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="mt-6">
-                <h2 className="display-font text-[1.9rem] leading-tight text-[#1e1813]">Categories</h2>
+                <h2 className="display-font text-[1.9rem] leading-tight text-ink">Categories</h2>
                 <p className="mt-1 text-sm text-[#7d7874]">
                   Each category becomes a chapter in the client album. You upload photos into them later.
                 </p>
@@ -137,7 +138,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                         onClick={() => toggle(c)}
                         aria-pressed={on}
                         className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition ${
-                          on ? 'bg-[#4a3b32] text-white' : 'bg-white text-[#4c443d] ring-1 ring-[#e3e0dc] hover:ring-[#bbb6b0]'
+                          on ? 'bg-kumkum text-white' : 'bg-white text-[#4c443d] ring-1 ring-[#e3e0dc] hover:ring-[#bbb6b0]'
                         }`}
                       >
                         {on && <Check size={14} />} {c}
@@ -154,7 +155,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </form>
 
                 <div className="mt-6">
-                  <p className="text-sm font-semibold text-[#1e1813]">Order in the album</p>
+                  <p className="text-sm font-semibold text-ink">Order in the album</p>
                   {chapters.length === 0 ? (
                     <p className="mt-2 text-sm text-[#918d89]">Pick at least one category.</p>
                   ) : (
@@ -191,11 +192,11 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
-                  className="grid h-12 w-12 place-items-center rounded-full bg-[#4a3b32] text-white"
+                  className="grid h-12 w-12 place-items-center rounded-full bg-kumkum text-white"
                 >
                   <Check size={24} />
                 </motion.div>
-                <h2 className="display-font mt-4 text-[1.9rem] leading-tight text-[#1e1813]">{created.name} is ready</h2>
+                <h2 className="display-font mt-4 text-[1.9rem] leading-tight text-ink">{created.name} is ready</h2>
                 <p className="mt-1 text-sm text-[#7d7874]">
                   Send the link now so the couple can bookmark it, or after uploading. The same link shows every photo as you add them.
                 </p>
@@ -205,7 +206,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </div>
 
                 <div className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-[#e7e3e0]">
-                  <p className="text-sm font-semibold text-[#1e1813]">Optional: code and password</p>
+                  <p className="text-sm font-semibold text-ink">Optional: code and password</p>
                   <p className="mt-0.5 text-xs text-[#918d89]">For opening the album at /gallery. The password is shown only now.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Cred label="Code" value={created.access_code} />
@@ -227,7 +228,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
         </div>
 
         {/* Live preview of what the client will see */}
-        <aside className="hidden md:flex w-[19rem] shrink-0 flex-col items-center justify-center bg-[#1e1813] px-6 py-8">
+        <aside className="hidden md:flex w-[19rem] shrink-0 flex-col items-center justify-center bg-ink px-6 py-8">
           <p className="mb-4 text-xs text-white/60">What your client sees</p>
           <PhonePreview name={name || created?.name} date={date} venue={venue} chapters={chapters} />
         </aside>
@@ -248,7 +249,7 @@ function PhonePreview({ name, date, venue, chapters }) {
       <div className="h-[26rem] overflow-hidden rounded-[1.6rem] bg-wine font-outfit text-porcelain">
         <div className="flex flex-col items-center px-4 pt-4">
           <div className="grid h-11 w-11 place-items-center rounded-full bg-white p-1.5 ring-1 ring-marigold/40">
-            <img src={STUDIO.logo} alt="" className="max-h-full max-w-full object-contain" />
+            <StudioLogo alt="" className="max-h-full max-w-full object-contain" />
           </div>
           <div className="arch mt-3 h-36 w-28 bg-kumkum ring-1 ring-marigold/50 ring-offset-2 ring-offset-wine">
             <div className="h-full w-full bg-gradient-to-b from-kumkum to-wine" />
@@ -289,10 +290,10 @@ function Steps({ step }) {
     <ol className="flex items-center gap-2 text-xs font-semibold">
       {items.map(([k, label], i) => (
         <li key={k} className="flex items-center gap-2">
-          <span className={`grid h-6 w-6 place-items-center rounded-full ${i <= idx ? 'bg-[#4a3b32] text-white' : 'bg-white text-[#a3a09c] ring-1 ring-[#e3e0dc]'}`}>
+          <span className={`grid h-6 w-6 place-items-center rounded-full ${i <= idx ? 'bg-kumkum text-white' : 'bg-white text-[#a3a09c] ring-1 ring-[#e3e0dc]'}`}>
             {i < idx ? <Check size={12} /> : i + 1}
           </span>
-          <span className={i <= idx ? 'text-[#1e1813]' : 'text-[#a3a09c]'}>{label}</span>
+          <span className={i <= idx ? 'text-ink' : 'text-[#a3a09c]'}>{label}</span>
           {i < items.length - 1 && <span className="mx-1 h-px w-6 bg-[#e3e0dc]" />}
         </li>
       ))}
@@ -303,7 +304,7 @@ function Steps({ step }) {
 function Field({ label, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-[#1e1813]">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
       {children}
     </label>
   );
@@ -324,13 +325,13 @@ function Cred({ label, value }) {
       onClick={async () => {
         try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* blocked */ }
       }}
-      className="flex h-12 items-center justify-between rounded-xl bg-[#faf6f0] px-3 text-left"
+      className="flex h-12 items-center justify-between rounded-xl bg-porcelain px-3 text-left"
     >
       <span>
         <span className="block text-[0.65rem] text-[#918d89]">{label}</span>
-        <span className="text-sm font-semibold tracking-[0.15em] text-[#1e1813]">{value}</span>
+        <span className="text-sm font-semibold tracking-[0.15em] text-ink">{value}</span>
       </span>
-      {copied && <Check size={15} className="text-[#4a3b32]" />}
+      {copied && <Check size={15} className="text-kumkum" />}
     </button>
   );
 }

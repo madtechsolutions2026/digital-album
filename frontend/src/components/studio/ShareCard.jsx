@@ -4,7 +4,7 @@ import { Copy, Check, ExternalLink, Download, MessageCircle } from 'lucide-react
 import { STUDIO } from '../../config/studio';
 
 export function shareUrl(event) {
-  return `${window.location.origin}/e/${event.share_slug}`;
+  return `${window.location.origin}/${STUDIO.slug}/${event.share_slug}`;
 }
 
 export default function ShareCard({ event, compact = false }) {
@@ -34,7 +34,7 @@ export default function ShareCard({ event, compact = false }) {
   };
 
   return (
-    <section className="rounded-3xl bg-[#1e1813] text-white p-5 md:p-6">
+    <section className="rounded-3xl bg-ink text-white p-5 md:p-6">
       <div className={`flex ${compact ? 'flex-col' : 'flex-col sm:flex-row'} gap-5`}>
         <div className="flex-1 min-w-0">
           <h3 className="display-font text-[1.5rem] leading-tight">Client link</h3>
@@ -55,7 +55,7 @@ export default function ShareCard({ event, compact = false }) {
               href={`https://wa.me/?text=${whatsappText}`}
               target="_blank"
               rel="noreferrer"
-              className="album-focus h-11 rounded-full bg-[#d9d0c8] text-[#1e1813] font-medium text-sm inline-flex items-center justify-center gap-2"
+              className="album-focus h-11 rounded-full bg-[#d9d0c8] text-ink font-medium text-sm inline-flex items-center justify-center gap-2"
             >
               <MessageCircle className="w-4 h-4" /> WhatsApp
             </a>

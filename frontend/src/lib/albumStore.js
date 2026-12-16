@@ -13,6 +13,17 @@ class AlbumStore {
     this._purgeLegacySeedData();
   }
 
+  // Each studio's console cache is kept apart, so two studios signing in on
+  // the same browser never see each other's events. Call before rendering.
+  useStudio(studioSlug) {
+    this.storageKeyPrefix = `${DB_PREFIX}${studioSlug || 'none'}_`;
+    try {
+      ['events', 'guests', 'photos', 'matches'].forEach(k => localStorage.removeItem(DB_PREFIX + k));
+    } catch {
+      // Ignore if localStorage unavailable
+    }
+  }
+
   _purgeLegacySeedData() {
     try {
       // Clear any legacy demo data from previous test sessions

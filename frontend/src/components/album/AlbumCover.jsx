@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ScanFace, ChevronDown } from 'lucide-react';
+import StudioLogo from '../ui/StudioLogo';
 import { STUDIO } from '../../config/studio';
 import { sized, fallbackTo } from '../../lib/media';
 import { formatAlbumDate } from '../../lib/album';
@@ -115,7 +116,7 @@ export function StudioMedallion({ size = 'lg', className = '' }) {
     <div
       className={`${dims} rounded-full bg-white flex items-center justify-center shadow-[0_10px_40px_-10px_rgba(0,0,0,0.55)] ring-1 ring-marigold/40 ${className}`}
     >
-      <img src={STUDIO.logo} alt={STUDIO.name} className="max-w-full max-h-full object-contain" />
+      <StudioLogo className="max-w-full max-h-full object-contain" />
     </div>
   );
 }

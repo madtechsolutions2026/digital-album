@@ -16,12 +16,19 @@ import { getGallerySession, saveGallerySession, clearGallerySession } from '../l
 import { loadFavorites, saveFavorites } from '../lib/favorites';
 import { buildChapters, findSection, topOf } from '../lib/album';
 import { albumDownloadUrl, downloadPhoto, startDownload } from '../lib/download';
-import { STUDIO } from '../config/studio';
+import { STUDIO, applyStudio } from '../config/studio';
 import { useReveal } from '../lib/reveal';
 
-// Rendered by main.jsx for /e/<slug> (client share link) and /gallery (code + password).
+// Each album is themed with its own studio's branding, sent with the album.
+function brandFor(data) {
+  if (data?.studio) applyStudio(data.studio);
+  return data;
+}
+
+// Rendered by main.jsx for /<studio>/<slug> and /e/<slug> (client share link)
+// and /gallery (code + password).
 export default function AlbumPage({ slug }) {
-  const [album, setAlbum] = useState(() => (slug ? null : getGallerySession()));
+  const [album, setAlbum] = useState(() => (slug ? null : brandFor(getGallerySession())));
   const [status, setStatus] = useState(slug ? 'opening' : getGallerySession() ? 'ready' : 'locked');
   const [photos, setPhotos] = useState([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
@@ -54,8 +61,13 @@ export default function AlbumPage({ slug }) {
       .openLink(slug)
       .then((res) => {
         if (cancelled) return;
-        saveGallerySession(res.data.data);
-        setAlbum(res.data.data);
+        const data = brandFor(res.data.data);
+        // Old /e/<slug> links move to the studio's own address
+        if (data.studio?.slug && window.location.pathname.startsWith('/e/')) {
+          window.history.replaceState(null, '', `/${data.studio.slug}/${data.share_slug}`);
+        }
+        saveGallerySession(data);
+        setAlbum(data);
         setStatus('ready');
       })
       .catch(() => !cancelled && setStatus('invalid'));
@@ -176,6 +188,7 @@ export default function AlbumPage({ slug }) {
     return (
       <UnlockScreen
         onUnlock={(data) => {
+          brandFor(data);
           saveGallerySession(data);
           setAlbum(data);
           setStatus('ready');
@@ -467,7 +480,7 @@ function InvalidLink() {
       <StudioMedallion size="md" />
       <h1 className="font-bodoni text-[2rem] mt-8">This album link isn't working</h1>
       <p className="text-porcelain/65 mt-3 max-w-xs">
-        It may have been mistyped or replaced. Ask {STUDIO.name} to send the link again, or open the album with your event code.
+        It may have been mistyped or replaced. Ask {STUDIO.slug ? STUDIO.name : 'your photographer'} to send the link again, or open the album with your event code.
       </p>
       <a href="/gallery" className="album-focus mt-8 h-12 px-6 rounded-full bg-porcelain text-wine font-medium inline-flex items-center">
         Use an event code
@@ -504,7 +517,7 @@ function UnlockScreen({ onUnlock }) {
       <StudioMedallion size="lg" />
       <h1 className="font-bodoni text-[2.25rem] mt-8 text-center">Open your album</h1>
       <p className="text-porcelain/65 mt-2 text-center text-sm max-w-xs">
-        Enter the event code and password from {STUDIO.name}.
+        Enter the event code and password from {STUDIO.slug ? STUDIO.name : 'your photographer'}.
       </p>
       <form onSubmit={submit} className="mt-8 w-full max-w-sm space-y-3">
         <label className="block">

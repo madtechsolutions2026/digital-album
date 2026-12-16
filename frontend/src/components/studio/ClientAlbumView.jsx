@@ -6,6 +6,7 @@ import PhotoManager from './PhotoManager';
 import CoverEditor from './CoverEditor';
 import FaceScanCard from './FaceScanCard';
 import { eventsAPI, adminPhotosAPI } from '../../lib/api';
+import { STUDIO } from '../../config/studio';
 
 // Studio-side control of the client album at /e/<share_slug>:
 // share link + QR, chapter order, cover, and photo housekeeping.
@@ -88,9 +89,9 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="tiny-label">Client delivery</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1e1813] sm:text-3xl">Client album</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Client album</h1>
           <p className="mt-1 text-sm text-[#7d7874] max-w-xl">
-            One link for <b className="text-[#4a3b32]">{activeEvent.name}</b>. Clients browse every chapter on their phone
+            One link for <b className="text-kumkum">{activeEvent.name}</b>. Clients browse every chapter on their phone
             and tap Find me to see the photos they're in.
           </p>
         </div>
@@ -172,10 +173,10 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
 
               {event.share_slug && (
                 <a
-                  href={`/e/${event.share_slug}`}
+                  href={`/${STUDIO.slug}/${event.share_slug}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#4a3b32] hover:underline"
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-kumkum hover:underline"
                 >
                   <BookImage size={15} /> Open the album as your client sees it
                 </a>

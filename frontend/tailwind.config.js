@@ -1,4 +1,9 @@
 /** @type {import('tailwindcss').Config} */
+
+// Studio theme colours come from CSS variables set by applyStudio()
+// (src/config/studio.js), so every studio's albums use its own colours.
+const v = (name) => `rgb(var(${name}) / <alpha-value>)`;
+
 export default {
   content: [
     "./index.html",
@@ -14,7 +19,7 @@ export default {
           200: '#f3e7ce',
           300: '#ebd4a7',
           400: '#dbbc7c',
-          500: '#C6A15B',
+          500: v('--accent'),
           600: '#b38e4a',
           700: '#967439',
           800: '#785b2b',
@@ -27,7 +32,7 @@ export default {
           200: '#f3e7ce',
           300: '#ebd4a7',
           400: '#dbbc7c',
-          500: '#C6A15B',
+          500: v('--accent'),
           600: '#b38e4a',
           700: '#967439',
           800: '#785b2b',
@@ -40,21 +45,29 @@ export default {
           200: '#f3e7ce',
           300: '#ebd4a7',
           400: '#dbbc7c',
-          500: '#C6A15B',
+          500: v('--accent'),
           600: '#b38e4a',
           700: '#967439',
           800: '#785b2b',
           900: '#5a431f',
         },
-        ink: '#1e1813',
-        // Client album palette - matches the Shoot @ Sight website
-        kumkum: '#4a3b32',    // rich brown (website --text-secondary)
-        wine: '#1e1813',      // deep brown (website --text-primary / footer)
-        marigold: '#C6A15B',  // gold (website --accent)
-        porcelain: '#fdf8f3', // cream (website --bg-color)
-        blush: '#ece2d5',     // between cream and tan (website --bg-secondary)
-        album: '#1e1813',
-        canvas: '#fdf8f3',
+        ink: v('--ink'),
+        // Client album palette - set per studio by applyStudio()
+        kumkum: v('--ink-soft'),   // secondary text / brown
+        wine: v('--ink'),
+        marigold: v('--accent'),   // highlight colour
+        porcelain: v('--paper'),   // background
+        blush: v('--paper-deep'),  // slightly deeper background
+        album: v('--ink'),
+        canvas: v('--paper'),
+        // Mad Album platform (MadTech brand)
+        mt: {
+          navy: '#0b1a33',
+          ink: '#13233f',
+          blue: '#1f5bff',
+          sky: '#38a8ff',
+          mist: '#eef3fb',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

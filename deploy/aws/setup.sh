@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# One-command Digital Album setup on a fresh Ubuntu 24.04 EC2 server. As root:
+# One-command Mad Album setup on a fresh Ubuntu 24.04 EC2 server. As root:
 #
 #   curl -fsSL https://raw.githubusercontent.com/madtechsolutions2026/digital-album/main/deploy/aws/setup.sh | sudo bash
 #
-# Optional, after `sudo`:  DOMAIN=album.shootatsight.com  (default: <ip>.sslip.io)
+# Optional, after `sudo`:  DOMAIN=madalbum.madtechsolutions.tech  (default: <ip>.sslip.io)
 # Safe to run again: pulls the latest code and restarts; keeps .env.aws and data.
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -42,7 +42,7 @@ if [ ! -f "$ENVF" ]; then
   PGPW=$(rnd 24)
   umask 077
   cat > "$ENVF" <<ENV
-# Digital Album server settings. Secrets were generated on this server.
+# Mad Album server settings. Secrets were generated on this server.
 # Keep this file private. After editing: docker compose --env-file .env.aws up -d
 ALBUM_DOMAIN=$HOST
 ACME_EMAIL=${ACME_EMAIL:-madtechsolutions.in@gmail.com}
@@ -52,6 +52,10 @@ DEBUG=false
 LOG_LEVEL=INFO
 CORS_ORIGINS=https://$HOST
 
+# MadTech owner login (/platform)
+PLATFORM_OWNER_EMAIL=${OWNER_EMAIL:-madtechsolutions.in@gmail.com}
+PLATFORM_OWNER_PASSWORD=$(rnd 10)
+# First studio's login (Shoot @ Sight), made once if it has none
 ADMIN_USERNAME=shootatsight
 ADMIN_PASSWORD=$(rnd 9)
 JWT_SECRET=$(rnd 48)
@@ -62,6 +66,18 @@ DATABASE_URL=postgresql+asyncpg://dg:$PGPW@db:5432/dg_album
 STORAGE_TYPE=local
 INSIGHTFACE_MODEL=buffalo_s
 ENV
+fi
+
+# Servers set up before Mad Album: add the owner login once, never replace it
+if ! grep -q '^PLATFORM_OWNER_EMAIL=' "$ENVF"; then
+  say "Adding the MadTech owner login to $ENVF"
+  printf '\n# MadTech owner login (/platform)\nPLATFORM_OWNER_EMAIL=%s\nPLATFORM_OWNER_PASSWORD=%s\n' \
+    "${OWNER_EMAIL:-madtechsolutions.in@gmail.com}" "$(openssl rand -hex 10)" >> "$ENVF"
+fi
+# A new DOMAIN on a later run moves the site there
+if [ -n "${DOMAIN:-}" ] && ! grep -qx "ALBUM_DOMAIN=$DOMAIN" "$ENVF"; then
+  say "Moving the site to $DOMAIN"
+  sed -i "s/^ALBUM_DOMAIN=.*/ALBUM_DOMAIN=$DOMAIN/; s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://$DOMAIN#" "$ENVF"
 fi
 
 say "Building and starting (first build: 10-20 minutes on a small server)"
@@ -80,5 +96,8 @@ for i in $(seq 1 90); do
 done
 echo
 if [ "${ok:-}" = 1 ]; then echo "UP:  https://$ALBUM_DOMAIN"; else echo "Not answering yet. Check: cd $KIT && sudo docker compose --env-file .env.aws logs app --tail 80"; fi
-echo "Studio login: https://$ALBUM_DOMAIN/admin  (user: shootatsight)"
-echo "Password: run   sudo grep ADMIN_PASSWORD $ENVF"
+echo "Sign in:   https://$ALBUM_DOMAIN/login"
+echo "MadTech owner (manages studios): $PLATFORM_OWNER_EMAIL"
+echo "  password: run   sudo grep PLATFORM_OWNER_PASSWORD $ENVF"
+echo "Shoot @ Sight studio: ${STUDIO_ADMIN_EMAIL:-connect@shootatsightweddings.com}"
+echo "  password: run   sudo grep ADMIN_PASSWORD $ENVF"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScanFace } from 'lucide-react';
 import { eventsAPI } from '../../lib/api';
+import { STUDIO } from '../../config/studio';
 
 const n = (v) => (v || 0).toLocaleString('en-IN');
 
@@ -51,7 +52,7 @@ export default function FaceScanCard({ eventId, shareSlug, onShowToast }) {
   return (
     <section className="soft-card rounded-3xl p-5 md:p-6">
       <div className="flex items-center gap-2">
-        <ScanFace size={20} className="text-[#4a3b32]" />
+        <ScanFace size={20} className="text-kumkum" />
         <h3 className="display-font mr-auto text-[1.5rem]">Find me faces</h3>
       </div>
 
@@ -62,22 +63,22 @@ export default function FaceScanCard({ eventId, shareSlug, onShowToast }) {
           <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-[#f6f3f0] p-3">
               <dt className="text-[11px] text-[#8d8985]">Faces saved</dt>
-              <dd className="mt-0.5 text-lg font-semibold text-[#1e1813]">{n(info.faces_saved)}</dd>
+              <dd className="mt-0.5 text-lg font-semibold text-ink">{n(info.faces_saved)}</dd>
             </div>
             <div className="rounded-xl bg-[#f6f3f0] p-3">
               <dt className="text-[11px] text-[#8d8985]">Photos with faces</dt>
-              <dd className="mt-0.5 text-lg font-semibold text-[#1e1813]">{n(info.photos_with_faces)}</dd>
+              <dd className="mt-0.5 text-lg font-semibold text-ink">{n(info.photos_with_faces)}</dd>
             </div>
             <div className="rounded-xl bg-[#f6f3f0] p-3">
               <dt className="text-[11px] text-[#8d8985]">Waiting for scan</dt>
-              <dd className={`mt-0.5 text-lg font-semibold ${info.photos_waiting ? 'text-amber-700' : 'text-[#1e1813]'}`}>{n(info.photos_waiting)}</dd>
+              <dd className={`mt-0.5 text-lg font-semibold ${info.photos_waiting ? 'text-amber-700' : 'text-ink'}`}>{n(info.photos_waiting)}</dd>
             </div>
           </dl>
 
           {running ? (
             <div className="mt-4">
               <div className="h-2 overflow-hidden rounded-full bg-[#ece7e2]">
-                <div className="h-full rounded-full bg-[#4a3b32] transition-all" style={{ width: `${percent}%` }} />
+                <div className="h-full rounded-full bg-kumkum transition-all" style={{ width: `${percent}%` }} />
               </div>
               <p className="mt-2 text-sm text-[#7d7874]">
                 Scanning{p?.total ? ` photo ${n(p.current)} of ${n(p.total)}` : '...'}
@@ -104,7 +105,7 @@ export default function FaceScanCard({ eventId, shareSlug, onShowToast }) {
               {running ? 'Scanning...' : 'Scan new photos'}
             </button>
             {shareSlug && (
-              <a href={`/e/${shareSlug}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#4a3b32] hover:underline">
+              <a href={`/${STUDIO.slug}/${shareSlug}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-kumkum hover:underline">
                 Test Find me in the album
               </a>
             )}

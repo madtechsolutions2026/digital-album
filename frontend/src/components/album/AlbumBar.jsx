@@ -1,5 +1,6 @@
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { ScanFace, Heart, Share2, Download, X } from 'lucide-react';
+import StudioLogo from '../ui/StudioLogo';
 import { STUDIO } from '../../config/studio';
 
 // Sticky header: logo + couple, then the chapter tabs.
@@ -11,7 +12,7 @@ export default function AlbumBar({
   return (
     <div className="sticky top-0 z-40 bg-porcelain/90 backdrop-blur-xl border-b border-kumkum/10">
       <div className="mx-auto max-w-6xl px-4 h-14 flex items-center gap-3">
-        <img src={STUDIO.logo} alt={STUDIO.name} className="h-8 w-auto max-w-[6.5rem] object-contain" />
+        <StudioLogo className="h-8 w-auto max-w-[6.5rem] object-contain" />
         <span className="w-px h-6 bg-kumkum/15" aria-hidden />
         <p className="font-bodoni text-[1.05rem] truncate flex-1">{album.name}</p>
 

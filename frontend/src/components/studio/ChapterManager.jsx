@@ -177,7 +177,7 @@ export default function ChapterManager({ chapters, counts, photos = [], onReorde
           placeholder="New chapter name"
           className="flex-1 h-11 rounded-full border border-[#e3e0dc] px-4 text-sm focus:outline-none focus:border-[#887a6c]"
         />
-        <button disabled={!adding.trim() || busy} className="album-focus h-11 px-4 rounded-full bg-[#4a3b32] text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40">
+        <button disabled={!adding.trim() || busy} className="album-focus h-11 px-4 rounded-full bg-kumkum text-white text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40">
           <Plus className="w-4 h-4" /> Add
         </button>
       </form>
@@ -189,7 +189,7 @@ export default function ChapterManager({ chapters, counts, photos = [], onReorde
               key={s}
               onClick={() => add(s)}
               disabled={busy}
-              className="album-focus h-8 px-3 rounded-full bg-[#f0edea] text-[#4a3b32] text-xs hover:bg-[#4a3b32] hover:text-white transition-colors"
+              className="album-focus h-8 px-3 rounded-full bg-[#f0edea] text-kumkum text-xs hover:bg-kumkum hover:text-white transition-colors"
             >
               + {s}
             </button>
@@ -223,7 +223,7 @@ function IconBtn({ icon: Icon, label, danger, ...props }) {
       title={label}
       {...props}
       className={`album-focus w-8 h-8 rounded-full flex items-center justify-center disabled:opacity-25 ${
-        danger ? 'text-[#201e1b]/50 hover:bg-rose-50 hover:text-rose-600' : 'text-[#201e1b]/55 hover:bg-[#f0edea] hover:text-[#4a3b32]'
+        danger ? 'text-[#201e1b]/50 hover:bg-rose-50 hover:text-rose-600' : 'text-[#201e1b]/55 hover:bg-[#f0edea] hover:text-kumkum'
       }`}
     >
       <Icon className="w-4 h-4" />
