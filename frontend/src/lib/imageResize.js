@@ -11,7 +11,8 @@ const QUALITY_LADDER = [0.8, 0.7, 0.6];
 
 // One worker per core, capped - past ~4 the encode work saturates and extra
 // workers just multiply peak memory (each holds a full-resolution bitmap).
-const POOL_SIZE = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+// Decoding at reduced size keeps each worker's memory small, so use the cores.
+const POOL_SIZE = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 
 // Marks rejections caused by cancelPendingResizes, so callers can tell a
 // deliberate stop apart from a genuine encode failure.

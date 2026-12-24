@@ -89,7 +89,8 @@ class DriveClient:
         if not api_key:
             raise DriveImportError("Google Drive import isn't switched on yet. Please contact MadTech.")
         self.key = api_key
-        self.http = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0), follow_redirects=True)
+        self.http = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0), follow_redirects=True,
+                                      limits=httpx.Limits(max_connections=100, max_keepalive_connections=100))
 
     async def close(self):
         await self.http.aclose()
@@ -146,7 +147,8 @@ class DriveClient:
         or None when there is none yet or it is smaller than it should be."""
         if not f.thumb:
             return None
-        url = re.sub(r"=s\d+(-[a-z0-9-]+)?$", "", f.thumb) + "=s1920"
+        # "-rw" asks Google for WebP: usually small enough to store untouched
+        url = re.sub(r"=s\d+(-[a-z0-9-]+)?$", "", f.thumb) + "=s1920-rw"
         try:
             resp = await self.http.get(url)
         except httpx.HTTPError:
@@ -215,6 +217,12 @@ def to_webp(data: bytes) -> bytes:
         out = io.BytesIO()
         im.save(out, "WEBP", quality=80, method=3)
         return out.getvalue()
+
+
+def ready_to_store(data: bytes) -> bool:
+    """Already a WebP within the size the server keeps: store as-is, no CPU."""
+    from app.services.image_compressor import ImageCompressor
+    return data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) <= ImageCompressor.TARGET_SIZE_BYTES
 
 
 def webp_name(name: str) -> str:

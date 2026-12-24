@@ -614,11 +614,11 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     let completed = 0;
     let failed = 0;
     const uploadedPhotoObjects = [];
-    // Photos go up 10 per request with 4 requests in flight, while the next
+    // Photos go up 20 per request with 20 requests in flight (400 photos), while the next
     // ones are already being shrunk to WebP on this computer. The server skips
     // any photo it already has, so a retried batch never duplicates.
-    const BATCH = 10;
-    const IN_FLIGHT = 4;
+    const BATCH = 20;
+    const IN_FLIGHT = 20;
     const batches = [];
     for (let b = 0; b < total; b += BATCH) batches.push(files.slice(b, b + BATCH));
     let nextBatch = 0;

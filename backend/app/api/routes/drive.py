@@ -23,7 +23,7 @@ from sqlalchemy.orm import noload
 from app.api.deps import StudioContext, owned_event, require_studio
 from app.database import get_db, async_session_maker
 from app.services.drive_import import (
-    MAX_DOWNLOAD_BYTES, DriveClient, DriveImportError, build_plan, parse_folder_id, to_webp, webp_name,
+    MAX_DOWNLOAD_BYTES, DriveClient, DriveImportError, build_plan, parse_folder_id, ready_to_store, to_webp, webp_name,
 )
 from app.services.job_store import job_store
 
@@ -32,7 +32,7 @@ router = APIRouter(prefix="/api/events", tags=["drive-import"])
 
 # One import per event at a time; a second request reports the running one
 _active_imports: dict = {}
-DOWNLOAD_WORKERS = 24  # photos fetched from Drive at the same time (mostly small 1920px previews)
+DOWNLOAD_WORKERS = 64  # photos fetched from Drive at the same time (small 1920px WebP previews)
 FULL_DOWNLOADS = 3     # camera originals in memory at once, when no preview is available
 
 
@@ -199,7 +199,9 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                     prog["current"] = f"{chapter}: {f.name}"
                     try:
                         raw = await client.preview_1920(f)
-                        if raw is not None:
+                        if raw is not None and ready_to_store(raw):
+                            data = raw
+                        elif raw is not None:
                             async with cpu:
                                 data = await asyncio.to_thread(to_webp, raw)
                         else:
