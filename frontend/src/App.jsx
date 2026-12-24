@@ -4,11 +4,11 @@ import {
   Folder, FolderArchive, FolderPlus, FolderUp, Grid2X2, ImagePlus,
   LayoutDashboard, Layers, Lock, Menu, MoreHorizontal,
   QrCode, RefreshCw, Search, Send, Shield, ShieldCheck, Sparkles, Trash2,
-  Upload, UserCheck, Users, X, Zap, Eye, BookImage, Settings, LogOut
+  Upload, UserCheck, Users, X, Zap, Eye, BookImage, Settings, LogOut, Cloud
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { albumStore } from './lib/albumStore';
-import { eventsAPI, galleryAPI, guestsAPI, photosAPI, mediaUrl, authAPI } from './lib/api';
+import { eventsAPI, galleryAPI, guestsAPI, photosAPI, jobsAPI, mediaUrl, authAPI } from './lib/api';
 import StudioSettings from './components/studio/StudioSettings';
 import ClientAlbumView from './components/studio/ClientAlbumView';
 import { resizeImageFile } from './lib/imageResize';
@@ -671,6 +671,53 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     onShowToast(parts.join(', ') + '. Faces are being scanned in the background for Find me.');
   };
 
+  // Google Drive folder import: the server copies the photos, so the studio
+  // can close this tab. Sub-folders (Haldi/, Mehendi/...) become chapters.
+  const [driveLink, setDriveLink] = useState('');
+  const [driveJob, setDriveJob] = useState(null);
+  const [driveError, setDriveError] = useState('');
+  const [driveStarting, setDriveStarting] = useState(false);
+
+  const startDriveImport = async () => {
+    if (!driveLink.trim() || !eventId) return;
+    setDriveError('');
+    setDriveStarting(true);
+    try {
+      const res = await eventsAPI.driveImport(eventId, driveLink.trim(), category);
+      const d = res.data?.data || {};
+      setDriveJob({ id: d.job_id, folder: d.folder_name, total: d.total, chapters: d.chapters || [],
+        skippedOther: d.skipped_other || 0, status: 'processing', progress: null });
+      setDriveLink('');
+    } catch (err) {
+      setDriveError(err.response?.data?.detail || 'Could not start the Drive import. Please try again.');
+    } finally {
+      setDriveStarting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!driveJob?.id || !['processing', 'pending', 'started'].includes(driveJob.status)) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await jobsAPI.status(driveJob.id);
+        const j = res.data || {};
+        setDriveJob((cur) => cur && { ...cur, status: j.status, progress: j.progress || cur.progress, error: j.error });
+        if (j.progress?.done && j.progress.done % 25 === 0) loadFolders();
+        if (j.status === 'completed') {
+          loadFolders();
+          const p = j.progress || {};
+          const parts = [`${p.added || 0} photos imported from Google Drive`];
+          if (p.skipped) parts.push(`${p.skipped} already there`);
+          if (p.failed) parts.push(`${p.failed} could not be read`);
+          onShowToast(parts.join(', ') + '. Faces are being scanned in the background for Find me.');
+        }
+      } catch (err) {
+        console.debug('Drive import status note', err);
+      }
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [driveJob?.id, driveJob?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Category counts lookup
   const getCategoryCount = (cat) => {
     const f = folderData.find(item => item.name.toLowerCase() === cat.toLowerCase());
@@ -886,6 +933,79 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                     </p>
                   </div>
                 )}
+              </div>
+            )}
+          </section>
+
+          {/* Import straight from a shared Google Drive folder */}
+          <section className="soft-card rounded-3xl p-6 sm:p-7">
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681] flex items-center gap-1.5">
+                <Cloud size={14} /> Or import from Google Drive
+              </p>
+              <p className="text-xs text-[#8d8985]">
+                Paste a Drive folder link shared as <b>"Anyone with the link"</b>. Each sub-folder (Haldi, Mehendi...) becomes its own
+                chapter; photos loose in the folder go to <b className="text-kumkum">{category}</b>. You can close this tab while it runs.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="url"
+                value={driveLink}
+                onChange={(e) => setDriveLink(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') startDriveImport(); }}
+                placeholder="https://drive.google.com/drive/folders/..."
+                disabled={driveStarting || ['processing', 'pending', 'started'].includes(driveJob?.status)}
+                className="flex-1 rounded-xl border border-[#dbd7d3] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-kumkum"
+              />
+              <button
+                onClick={startDriveImport}
+                disabled={!driveLink.trim() || driveStarting || ['processing', 'pending', 'started'].includes(driveJob?.status)}
+                className="primary-button !py-2.5 !px-4 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <Cloud size={14} className={driveStarting ? 'animate-pulse' : ''} />
+                {driveStarting ? 'Reading folder...' : 'Import from Drive'}
+              </button>
+            </div>
+            {driveError && <p className="mt-3 text-xs font-semibold text-red-700">{driveError}</p>}
+
+            {driveJob && (
+              <div className="mt-5 rounded-2xl border border-[#e6e2de] bg-[#fdfaf6] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-[#2a211a]">"{driveJob.folder}": {driveJob.total} photos</p>
+                    <p className="text-xs text-[#8d8985]">
+                      {driveJob.chapters.map((c) => `${c.name} (${c.count})`).join(' · ')}
+                      {driveJob.skippedOther ? ` · ${driveJob.skippedOther} videos/RAW/other files left out` : ''}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#efece8] px-2.5 py-0.5 text-[11px] font-bold text-kumkum">
+                    {driveJob.status === 'completed' ? 'Done' : driveJob.status === 'failed' ? 'Stopped' : 'Importing'}
+                  </span>
+                </div>
+                {(() => {
+                  const p = driveJob.progress || {};
+                  const pct = driveJob.total ? Math.max(1, Math.round(((p.done || 0) / driveJob.total) * 100)) : 1;
+                  return (
+                    <div className="mt-3">
+                      <div className="flex justify-between text-xs font-semibold text-[#665f58] mb-1.5">
+                        <span className="truncate max-w-sm">{p.current || (driveJob.status === 'completed' ? 'Finished' : 'Starting...')}</span>
+                        <span className="font-bold text-kumkum">{p.done || 0} / {driveJob.total}</span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e9e5e2]">
+                        <div className="h-full rounded-full bg-[#5a4637] transition-all duration-300" style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="mt-2 text-[11px] text-[#817b75]">
+                        {p.added || 0} added{p.skipped ? ` · ${p.skipped} already there` : ''}{p.failed ? ` · ${p.failed} could not be read` : ''}
+                      </p>
+                      {driveJob.status === 'failed' && (
+                        <p className="mt-1 text-xs font-semibold text-red-700">
+                          {driveJob.error || 'The import stopped.'} Paste the same link again to continue where it left off.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </section>

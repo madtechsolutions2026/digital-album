@@ -31,6 +31,7 @@ from app.api.routes import photos_router, events_router, jobs_router, gallery_ro
 from app.api.routes.auth import router as auth_router
 from app.api.routes.studio import router as studio_router
 from app.api.routes.platform import router as platform_router
+from app.api.routes.drive import router as drive_router
 from app.api.schemas import HealthCheckResponse, HealthCheckData
 from app.database import close_db, get_db
 from app.models.photo import Photo
@@ -182,6 +183,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(studio_router)
     app.include_router(platform_router)
+    app.include_router(drive_router)
     logger.info("API routers registered")
     
     # Mount static files for photo serving

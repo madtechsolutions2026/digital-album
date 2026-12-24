@@ -61,6 +61,11 @@ class Settings(BaseSettings):
         description="Cloudflare R2 public URL (optional custom domain)"
     )
 
+    GOOGLE_API_KEY: str = Field(
+        default="",
+        description="Google API key (Drive API enabled) for importing photos from shared Drive folders"
+    )
+
     # AWS Rekognition & S3 Production Face AI Configuration
     AWS_REGION: str = Field(
         default="ap-southeast-2",

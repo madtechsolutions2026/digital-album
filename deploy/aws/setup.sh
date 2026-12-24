@@ -5,6 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/madtechsolutions2026/digital-album/main/deploy/aws/setup.sh | sudo bash
 #
 # Optional, after `sudo`:  DOMAIN=madalbum.madtechsolutions.tech  (default: <ip>.sslip.io)
+#                          GOOGLE_API_KEY=...  (turns on Google Drive import)
 # Safe to run again: pulls the latest code and restarts; keeps .env.aws and data.
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -78,6 +79,16 @@ fi
 if [ -n "${DOMAIN:-}" ] && ! grep -qx "ALBUM_DOMAIN=$DOMAIN" "$ENVF"; then
   say "Moving the site to $DOMAIN"
   sed -i "s/^ALBUM_DOMAIN=.*/ALBUM_DOMAIN=$DOMAIN/; s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://$DOMAIN#" "$ENVF"
+fi
+
+# GOOGLE_API_KEY=... on any run turns on Google Drive import (or replaces the key)
+if [ -n "${GOOGLE_API_KEY:-}" ]; then
+  say "Saving the Google Drive key"
+  if grep -q '^GOOGLE_API_KEY=' "$ENVF"; then
+    sed -i "s#^GOOGLE_API_KEY=.*#GOOGLE_API_KEY=$GOOGLE_API_KEY#" "$ENVF"
+  else
+    printf '\n# Google Drive folder import\nGOOGLE_API_KEY=%s\n' "$GOOGLE_API_KEY" >> "$ENVF"
+  fi
 fi
 
 say "Building and starting (first build: 10-20 minutes on a small server)"

@@ -67,8 +67,13 @@ export const eventsAPI = {
   photos: (id) => api.get(`/api/events/${id}/photos`),
   processFaces: (id) => api.post(`/api/events/${id}/process-faces`),
   faceStatus: (id) => api.get(`/api/events/${id}/face-status`),
+  driveImport: (id, link, chapter) => api.post(`/api/events/${id}/drive-import`, { link, chapter }),
   renameCategory: (id, fromName, toName) =>
     api.post(`/api/events/${id}/categories/rename`, { from_name: fromName, to_name: toName }),
+};
+
+export const jobsAPI = {
+  status: (jobId) => api.get(`/api/jobs/${jobId}/status`),
 };
 
 export const galleryAPI = {
