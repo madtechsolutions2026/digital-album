@@ -86,6 +86,12 @@ export const galleryAPI = {
 };
 
 export const photosAPI = {
+  uploadBatch: (formData, { signal } = {}) =>
+    api.post('/api/photos/upload-batch', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+      signal,
+    }),
   upload: (formData, { onProgress, signal } = {}) =>
     api.post('/api/photos/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

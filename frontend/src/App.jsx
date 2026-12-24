@@ -614,47 +614,73 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     let completed = 0;
     let failed = 0;
     const uploadedPhotoObjects = [];
-    let currentIndex = 0;
+    // Photos go up 10 per request with 4 requests in flight, while the next
+    // ones are already being shrunk to WebP on this computer. The server skips
+    // any photo it already has, so a retried batch never duplicates.
+    const BATCH = 10;
+    const IN_FLIGHT = 4;
+    const batches = [];
+    for (let b = 0; b < total; b += BATCH) batches.push(files.slice(b, b + BATCH));
+    let nextBatch = 0;
 
-    const worker = async () => {
-      while (currentIndex < total) {
-        const i = currentIndex++;
-        const file = files[i];
-        setCurrentFileName(file.name);
-        let ok = false;
-        // Shrink to a 1920px WebP here (what the server would store anyway),
-        // so about 200 KB goes over the internet instead of a 15 MB original.
-        let upload = file;
-        try { upload = await resizeImageFile(file); } catch { upload = file; }
-        for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-          try {
-            const formData = new FormData();
-            formData.append('file', upload);
-            formData.append('event_id', eventId);
-            formData.append('category', category);
-            formData.append('skip_face_detection', 'true');
-            const res = await photosAPI.upload(formData);
-            const data = res.data?.data;
+    const sendBatch = async (group) => {
+      setCurrentFileName(group[0].name + (group.length > 1 ? ` + ${group.length - 1} more` : ''));
+      const shrunk = await Promise.all(group.map(async (file) => {
+        try { return await resizeImageFile(file); } catch { return file; }
+      }));
+      // The server takes up to 25 MB per request: originals the browser couldn't
+      // shrink go in smaller requests of their own.
+      const parts = [];
+      let part = [];
+      let partBytes = 0;
+      shrunk.forEach((blob, i) => {
+        const item = { blob, name: blob.name || asWebp(group[i].name) };
+        if (part.length && partBytes + blob.size > 20 * 1024 * 1024) { parts.push(part); part = []; partBytes = 0; }
+        part.push(item);
+        partBytes += blob.size;
+      });
+      if (part.length) parts.push(part);
+      for (const items of parts) await sendPart(items);
+    };
+
+    const sendPart = async (items) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const formData = new FormData();
+          items.forEach(({ blob, name }) => formData.append('files', blob, name));
+          formData.append('event_id', eventId);
+          formData.append('category', category);
+          const res = await photosAPI.uploadBatch(formData);
+          for (const r of res.data?.data?.results || []) {
+            if (!r.ok) { failed++; continue; }
+            if (r.skipped) continue;
             uploadedPhotoObjects.push({
-              id: data?.photo_id || (Date.now() + i),
+              id: r.photo_id || (Date.now() + Math.random()),
               eventId,
               category,
-              url: data?.file_path ? mediaUrl(data.file_path) : URL.createObjectURL(file),
-              name: file.name,
+              url: r.file_path ? mediaUrl(r.file_path) : '',
+              name: r.filename,
             });
-            ok = true;
-          } catch (err) {
-            if (attempt === 2) console.warn('Upload failed for ' + file.name, err);
-            else await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
           }
+          return;
+        } catch (err) {
+          if (err.response?.status === 413 && err.response.data?.detail) { failed += items.length; onShowToast(err.response.data.detail); return; }
+          if (attempt === 2) { console.warn('Batch upload failed', err); failed += items.length; }
+          else await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
         }
-        if (!ok) failed++;
-        completed++;
+      }
+    };
+
+    const runner = async () => {
+      while (nextBatch < batches.length) {
+        const group = batches[nextBatch++];
+        await sendBatch(group);
+        completed += group.length;
         setUploadProgress(Math.max(1, Math.round((completed / total) * 100)));
       }
     };
 
-    await Promise.all(Array.from({ length: Math.min(5, total) }, () => worker()));
+    await Promise.all(Array.from({ length: Math.min(IN_FLIGHT, batches.length) }, () => runner()));
 
     setIsUploading(false);
     setSelectedFiles([]);

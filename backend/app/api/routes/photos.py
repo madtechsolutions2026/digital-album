@@ -76,6 +76,53 @@ async def get_photo_service(db: AsyncSession = Depends(get_db)) -> PhotoService:
     )
 
 
+async def _match_new_photo(db, photo_service, event_id: int, photo_id: int, file_content: bytes) -> None:
+    """Compare a new photo with the selfies of guests already registered for the event."""
+    try:
+        from app.models.guest import Guest
+        from app.models.guest_match import GuestMatch
+        from app.services.aws_rekognition import get_aws_rekognition_service
+        from sqlalchemy import select
+        import os
+
+        guests_res = await db.execute(select(Guest).where(Guest.event_id == event_id))
+        event_guests = guests_res.scalars().all()
+        if event_guests:
+            rekognition = get_aws_rekognition_service()
+            for guest in event_guests:
+                try:
+                    selfie_full = photo_service.file_storage.get_absolute_path(guest.selfie_path)
+                    if not os.path.exists(selfie_full):
+                        continue
+                    with open(selfie_full, "rb") as sf:
+                        selfie_bytes = sf.read()
+
+                    matches = rekognition.compare_faces(
+                        source_image_bytes=selfie_bytes,
+                        target_image_bytes=file_content,
+                    )
+                    for m in matches:
+                        guest_match = GuestMatch(
+                            event_id=event_id,
+                            guest_id=guest.guest_id,
+                            photo_id=photo_id,
+                            similarity=m.similarity,
+                            confidence=m.confidence,
+                            status=m.tier,
+                            bounding_box=m.bounding_box,
+                        )
+                        db.add(guest_match)
+                        if m.tier == "confirmed":
+                            guest.status = "matched"
+                        elif m.is_review_required and guest.status != "matched":
+                            guest.status = "needs_review"
+                except Exception as match_err:
+                    logger.warning(f"Error matching photo {photo_id} with guest {guest.guest_id}: {match_err}")
+            await db.commit()
+    except Exception as bg_err:
+        logger.warning(f"Background face indexing note: {bg_err}")
+
+
 @router.post(
     "/upload",
     response_model=PhotoUploadResponse,
@@ -168,49 +215,7 @@ async def upload_photo(
     await db.commit()
 
     # Run AWS Rekognition comparison against all registered guests in this event
-    try:
-        from app.models.guest import Guest
-        from app.models.guest_match import GuestMatch
-        from app.services.aws_rekognition import get_aws_rekognition_service
-        from sqlalchemy import select
-        import os
-
-        guests_res = await db.execute(select(Guest).where(Guest.event_id == event_id))
-        event_guests = guests_res.scalars().all()
-        if event_guests:
-            rekognition = get_aws_rekognition_service()
-            for guest in event_guests:
-                try:
-                    selfie_full = photo_service.file_storage.get_absolute_path(guest.selfie_path)
-                    if not os.path.exists(selfie_full):
-                        continue
-                    with open(selfie_full, "rb") as sf:
-                        selfie_bytes = sf.read()
-
-                    matches = rekognition.compare_faces(
-                        source_image_bytes=selfie_bytes,
-                        target_image_bytes=file_content,
-                    )
-                    for m in matches:
-                        guest_match = GuestMatch(
-                            event_id=event_id,
-                            guest_id=guest.guest_id,
-                            photo_id=result.photo_id,
-                            similarity=m.similarity,
-                            confidence=m.confidence,
-                            status=m.tier,
-                            bounding_box=m.bounding_box,
-                        )
-                        db.add(guest_match)
-                        if m.tier == "confirmed":
-                            guest.status = "matched"
-                        elif m.is_review_required and guest.status != "matched":
-                            guest.status = "needs_review"
-                except Exception as match_err:
-                    logger.warning(f"Error matching photo {result.photo_id} with guest {guest.guest_id}: {match_err}")
-            await db.commit()
-    except Exception as bg_err:
-        logger.warning(f"Background face indexing note: {bg_err}")
+    await _match_new_photo(db, photo_service, event_id, result.photo_id, file_content)
 
     from app.services.cache import events_list_cache, event_photos_cache
     events_list_cache.invalidate(f"studio:{ctx.studio_id}")
@@ -240,6 +245,92 @@ async def upload_photo(
             warning=result.warning
         )
     )
+
+
+@router.post(
+    "/upload-batch",
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload several photos to an event in one request",
+)
+async def upload_photo_batch(
+    files: Annotated[list[UploadFile], File(description="Up to 25 images, already resized by the browser")],
+    event_id: Annotated[int, Form()],
+    category: Annotated[Optional[str], Form()] = None,
+    photo_service: PhotoService = Depends(get_photo_service),
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio),
+):
+    """Bulk upload: one request, one ownership and storage check, one commit for
+    many photos. Faces are scanned afterwards (process-faces), exactly like
+    single uploads with skip_face_detection. Each photo succeeds or fails on its own."""
+    if len(files) > 25:
+        raise HTTPException(status_code=400, detail="Send at most 25 photos per request.")
+    await owned_event(db, event_id, ctx)
+
+    limit_mb = ctx.studio.storage_limit_mb or 0
+    if limit_mb:
+        from app.services.studio_usage import studio_usage
+        used = (await studio_usage(db, ctx.studio_id))["bytes"]
+        if used + sum(f.size or 0 for f in files) > limit_mb * 1024 * 1024:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Your Mad Album storage ({limit_mb // 1024 if limit_mb >= 1024 else limit_mb} "
+                       f"{'GB' if limit_mb >= 1024 else 'MB'}) is full. Delete old events or contact MadTech for more space.",
+            )
+
+    from app.models.guest import Guest
+    from sqlalchemy import select, func
+    has_guests = (await db.execute(select(Guest.guest_id).where(Guest.event_id == event_id).limit(1))).first() is not None
+
+    cat = category.strip() if category and category.strip() else None
+
+    # Already in this chapter (a retried batch, or a folder chosen again): skip, don't duplicate
+    from app.models.photo import Photo
+    names = [f.filename or "unknown" for f in files]
+    existing = set()
+    rows = await db.execute(
+        select(Photo.photo_metadata["original_filename"].as_string())
+        .where(Photo.event_id == event_id,
+               Photo.photo_metadata["original_filename"].as_string().in_(names),
+               func.coalesce(Photo.photo_metadata["category"].as_string(), "") == (cat or ""))
+    )
+    existing = {r[0] for r in rows}
+
+    results = []
+    for f in files:
+        name = f.filename or "unknown"
+        if name in existing:
+            results.append({"filename": name, "ok": True, "skipped": True})
+            continue
+        existing.add(name)
+        if f.content_type not in ("image/jpeg", "image/png", "image/webp"):
+            results.append({"filename": name, "ok": False, "error": "Unsupported file type"})
+            continue
+        try:
+            content = await f.read()
+            async with db.begin_nested():
+                r = await photo_service.upload_photo(file_content=content, filename=name, event_id=event_id,
+                                                     skip_face_detection=True, category=cat)
+            results.append({"filename": name, "ok": True, "photo_id": r.photo_id, "file_path": r.file_path,
+                            "_content": content if has_guests else None})
+        except Exception as e:
+            logger.warning(f"Batch upload: {name} failed: {e}")
+            results.append({"filename": name, "ok": False, "error": str(e)[:200]})
+    await db.commit()
+
+    # Guests who registered before these photos: match them now, as single uploads do
+    if has_guests:
+        for r in results:
+            if r.get("ok") and r.get("_content"):
+                await _match_new_photo(db, photo_service, event_id, r["photo_id"], r["_content"])
+    for r in results:
+        r.pop("_content", None)
+
+    from app.services.cache import events_list_cache, event_photos_cache
+    events_list_cache.invalidate(f"studio:{ctx.studio_id}")
+    event_photos_cache.invalidate(str(event_id))
+    ok = sum(1 for r in results if r["ok"] and not r.get("skipped"))
+    return {"success": True, "message": f"{ok} of {len(files)} photos uploaded", "data": {"results": results}}
 
 
 @router.post(
