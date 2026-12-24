@@ -1037,6 +1037,17 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       </div>
                       <p className="mt-2 text-[11px] text-[#817b75]">
                         {p.added || 0} added{p.skipped ? ` · ${p.skipped} already there` : ''}{p.failed ? ` · ${p.failed} could not be read` : ''}
+                        {(() => {
+                          const copied = (p.added || 0) + (p.failed || 0);
+                          const secs = p.started ? Date.now() / 1000 - p.started : 0;
+                          if (!copied || secs < 5) return '';
+                          const perMin = Math.round((copied / secs) * 60);
+                          const left = Math.max(0, driveJob.total - (p.done || 0));
+                          const mins = perMin ? Math.ceil(left / perMin) : 0;
+                          const running = ['processing', 'pending', 'started'].includes(driveJob.status);
+                          return ` · ${perMin} photos/min` + (running && left ? ` · about ${mins} min left` : '')
+                            + ` · ${p.fast || 0} fast copies, ${p.full || 0} full downloads`;
+                        })()}
                       </p>
                       {driveJob.status === 'cancelled' && (
                         <p className="mt-1 text-xs font-semibold text-[#665f58]">

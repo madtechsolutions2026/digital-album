@@ -143,25 +143,30 @@ class DriveClient:
                 return items
 
     async def preview_1920(self, f: "DriveFile") -> Optional[bytes]:
-        """Google's own 1920px copy of a photo (about 300 KB instead of 20 MB),
-        or None when there is none yet or it is smaller than it should be."""
-        if not f.thumb:
-            return None
-        # "-rw" asks Google for WebP: usually small enough to store untouched
-        url = re.sub(r"=s\d+(-[a-z0-9-]+)?$", "", f.thumb) + "=s1920-rw"
-        try:
-            resp = await self.http.get(url)
-        except httpx.HTTPError:
-            return None
-        if resp.status_code != 200 or not resp.headers.get("content-type", "").startswith("image/"):
-            return None
-        try:
-            with Image.open(io.BytesIO(resp.content)) as im:
-                got = max(im.size)
-        except Exception:
-            return None
+        """Google's own 1920px WebP copy of a photo (about 200 KB instead of 20 MB),
+        or None when Google has none or it is clearly too small."""
+        bases = []
+        if f.thumb:
+            bases.append(re.sub(r"=s\d+(-[a-z0-9-]+)?$", "", f.thumb))
+        # Public files also have a preview by id, used when the listing gave no link
+        bases.append(f"https://lh3.googleusercontent.com/d/{f.file_id}")
         want = min(1920, f.longest) if f.longest else 1920
-        return resp.content if got >= want - 2 else None
+        for base in bases:
+            try:
+                resp = await self.http.get(base + "=s1920-rw")
+            except httpx.HTTPError:
+                continue
+            if resp.status_code != 200 or not resp.headers.get("content-type", "").startswith("image/"):
+                continue
+            try:
+                with Image.open(io.BytesIO(resp.content)) as im:
+                    got = max(im.size)
+            except Exception:
+                continue
+            # Google sometimes caps previews at 1600px: still sharp for an album
+            if got >= min(want, 1600) - 2:
+                return resp.content
+        return None
 
     async def download(self, file_id: str) -> bytes:
         resp = await self._get(f"{API}/{file_id}", {"alt": "media", "supportsAllDrives": "true"})

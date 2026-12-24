@@ -11,6 +11,7 @@ POST /api/events/{event_id}/drive-import  {link, chapter}
 import asyncio
 import logging
 import os
+import time
 from typing import Optional
 from uuid import uuid4
 
@@ -33,7 +34,7 @@ router = APIRouter(prefix="/api/events", tags=["drive-import"])
 # One import per event at a time; a second request reports the running one
 _active_imports: dict = {}
 DOWNLOAD_WORKERS = 64  # photos fetched from Drive at the same time (small 1920px WebP previews)
-FULL_DOWNLOADS = 3     # camera originals in memory at once, when no preview is available
+FULL_DOWNLOADS = 6     # camera originals in memory at once, when no preview is available
 
 
 class DriveImportRequest(BaseModel):
@@ -130,7 +131,8 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
     from app.services.cache import event_photos_cache, events_list_cache
     from app.services.studio_usage import studio_usage
 
-    prog = {"done": 0, "total": plan.total, "added": 0, "skipped": 0, "failed": 0, "current": ""}
+    prog = {"done": 0, "total": plan.total, "added": 0, "skipped": 0, "failed": 0, "current": "",
+            "fast": 0, "full": 0, "started": time.time()}
     job_store.update(job_id, status="processing", progress=dict(prog))
     try:
         async with async_session_maker() as db:
@@ -187,7 +189,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
             cpu = asyncio.Semaphore(max(1, min(4, os.cpu_count() or 1)))
             big = asyncio.Semaphore(FULL_DOWNLOADS)
             save_lock = asyncio.Lock()
-            state = {"used": used, "full": False, "next": 0}
+            state = {"used": used, "full": False, "next": 0, "unsaved": 0, "last_commit": time.monotonic()}
 
             async def worker():
                 while not state["full"] and state["next"] < len(queue):
@@ -199,12 +201,15 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                     prog["current"] = f"{chapter}: {f.name}"
                     try:
                         raw = await client.preview_1920(f)
+                        if raw is not None:
+                            prog["fast"] += 1
                         if raw is not None and ready_to_store(raw):
                             data = raw
                         elif raw is not None:
                             async with cpu:
                                 data = await asyncio.to_thread(to_webp, raw)
                         else:
+                            prog["full"] += 1
                             async with big:
                                 raw = await client.download(f.file_id)
                                 async with cpu:
@@ -214,13 +219,15 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                             if limit and state["used"] + len(data) > limit:
                                 state["full"] = True
                                 return
-                            try:
+                            # A savepoint per photo; the real commit every 25 photos or 3 seconds
+                            async with db.begin_nested():
                                 await service.upload_photo(file_content=data, filename=name, event_id=event_id,
                                                            skip_face_detection=True, category=chapter)
+                            state["unsaved"] += 1
+                            if state["unsaved"] >= 25 or time.monotonic() - state["last_commit"] > 3:
                                 await db.commit()
-                            except Exception:
-                                await db.rollback()
-                                raise
+                                state["unsaved"] = 0
+                                state["last_commit"] = time.monotonic()
                             state["used"] += len(data)
                             have[chapter].add(name)
                         prog["added"] += 1
@@ -233,6 +240,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                         event_photos_cache.invalidate(str(event_id))
 
             await asyncio.gather(*(worker() for _ in range(min(DOWNLOAD_WORKERS, len(queue) or 1))))
+            await db.commit()
 
             if job_store.is_cancel_requested(job_id):
                 job_store.update(job_id, status="cancelled", progress=dict(prog))
