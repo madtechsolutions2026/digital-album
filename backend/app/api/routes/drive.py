@@ -32,7 +32,8 @@ router = APIRouter(prefix="/api/events", tags=["drive-import"])
 
 # One import per event at a time; a second request reports the running one
 _active_imports: dict = {}
-DOWNLOAD_WORKERS = 8  # photos fetched from Drive at the same time
+DOWNLOAD_WORKERS = 24  # photos fetched from Drive at the same time (mostly small 1920px previews)
+FULL_DOWNLOADS = 3     # camera originals in memory at once, when no preview is available
 
 
 class DriveImportRequest(BaseModel):
@@ -184,6 +185,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
             # Several downloads at once (network-bound), shrinking limited to the
             # server's cores (CPU-bound), saving one at a time on the shared session.
             cpu = asyncio.Semaphore(max(1, min(4, os.cpu_count() or 1)))
+            big = asyncio.Semaphore(FULL_DOWNLOADS)
             save_lock = asyncio.Lock()
             state = {"used": used, "full": False, "next": 0}
 
@@ -196,9 +198,15 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                     name = webp_name(f.name)
                     prog["current"] = f"{chapter}: {f.name}"
                     try:
-                        raw = await client.download(f.file_id)
-                        async with cpu:
-                            data = await asyncio.to_thread(to_webp, raw)
+                        raw = await client.preview_1920(f)
+                        if raw is not None:
+                            async with cpu:
+                                data = await asyncio.to_thread(to_webp, raw)
+                        else:
+                            async with big:
+                                raw = await client.download(f.file_id)
+                                async with cpu:
+                                    data = await asyncio.to_thread(to_webp, raw)
                         del raw
                         async with save_lock:
                             if limit and state["used"] + len(data) > limit:

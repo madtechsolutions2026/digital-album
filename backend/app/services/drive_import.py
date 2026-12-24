@@ -52,6 +52,8 @@ class DriveFile:
     file_id: str
     name: str
     size: int
+    thumb: Optional[str] = None  # Google's own resizable preview link
+    longest: int = 0             # longest side of the original, in pixels
 
 
 @dataclass
@@ -122,7 +124,7 @@ class DriveClient:
         while True:
             params = {
                 "q": f"'{folder_id}' in parents and trashed = false",
-                "fields": "nextPageToken, files(id,name,mimeType,size)",
+                "fields": "nextPageToken, files(id,name,mimeType,size,thumbnailLink,imageMediaMetadata(width,height))",
                 "pageSize": "1000",
                 "orderBy": "name",
                 "supportsAllDrives": "true",
@@ -139,6 +141,26 @@ class DriveClient:
             if not token:
                 return items
 
+    async def preview_1920(self, f: "DriveFile") -> Optional[bytes]:
+        """Google's own 1920px copy of a photo (about 300 KB instead of 20 MB),
+        or None when there is none yet or it is smaller than it should be."""
+        if not f.thumb:
+            return None
+        url = re.sub(r"=s\d+(-[a-z0-9-]+)?$", "", f.thumb) + "=s1920"
+        try:
+            resp = await self.http.get(url)
+        except httpx.HTTPError:
+            return None
+        if resp.status_code != 200 or not resp.headers.get("content-type", "").startswith("image/"):
+            return None
+        try:
+            with Image.open(io.BytesIO(resp.content)) as im:
+                got = max(im.size)
+        except Exception:
+            return None
+        want = min(1920, f.longest) if f.longest else 1920
+        return resp.content if got >= want - 2 else None
+
     async def download(self, file_id: str) -> bytes:
         resp = await self._get(f"{API}/{file_id}", {"alt": "media", "supportsAllDrives": "true"})
         if resp.status_code != 200:
@@ -154,8 +176,10 @@ async def build_plan(client: DriveClient, folder_id: str, root_chapter: str) -> 
         if plan.total >= MAX_PHOTOS:
             return False
         if item.get("mimeType") in IMAGE_MIMES:
+            meta = item.get("imageMediaMetadata") or {}
             plan.chapters.setdefault(chapter, []).append(
-                DriveFile(item["id"], item.get("name") or item["id"], int(item.get("size") or 0)))
+                DriveFile(item["id"], item.get("name") or item["id"], int(item.get("size") or 0),
+                          item.get("thumbnailLink"), max(int(meta.get("width") or 0), int(meta.get("height") or 0))))
         else:
             plan.skipped_other += 1
         return True

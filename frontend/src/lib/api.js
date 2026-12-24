@@ -74,6 +74,7 @@ export const eventsAPI = {
 
 export const jobsAPI = {
   status: (jobId) => api.get(`/api/jobs/${jobId}/status`),
+  cancel: (jobId) => api.delete(`/api/jobs/${jobId}`),
 };
 
 export const galleryAPI = {

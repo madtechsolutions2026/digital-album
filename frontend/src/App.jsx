@@ -703,6 +703,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
         const j = res.data || {};
         setDriveJob((cur) => cur && { ...cur, status: j.status, progress: j.progress || cur.progress, error: j.error });
         if (j.progress?.done && j.progress.done % 25 === 0) loadFolders();
+        if (j.status === 'cancelled') loadFolders();
         if (j.status === 'completed') {
           loadFolders();
           const p = j.progress || {};
@@ -979,9 +980,22 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       {driveJob.skippedOther ? ` · ${driveJob.skippedOther} videos/RAW/other files left out` : ''}
                     </p>
                   </div>
-                  <span className="rounded-full bg-[#efece8] px-2.5 py-0.5 text-[11px] font-bold text-kumkum">
-                    {driveJob.status === 'completed' ? 'Done' : driveJob.status === 'failed' ? 'Stopped' : 'Importing'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#efece8] px-2.5 py-0.5 text-[11px] font-bold text-kumkum">
+                      {driveJob.status === 'completed' ? 'Done' : ['failed', 'cancelled'].includes(driveJob.status) ? 'Stopped' : driveJob.stopping ? 'Stopping...' : 'Importing'}
+                    </span>
+                    {['processing', 'pending', 'started'].includes(driveJob.status) && !driveJob.stopping && (
+                      <button
+                        onClick={async () => {
+                          setDriveJob((cur) => cur && { ...cur, stopping: true });
+                          try { await jobsAPI.cancel(driveJob.id); } catch (err) { console.debug('Stop note', err); }
+                        }}
+                        className="rounded-full border border-red-200 px-2.5 py-0.5 text-[11px] font-bold text-red-700 hover:bg-red-50"
+                      >
+                        Stop import
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {(() => {
                   const p = driveJob.progress || {};
@@ -998,6 +1012,11 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       <p className="mt-2 text-[11px] text-[#817b75]">
                         {p.added || 0} added{p.skipped ? ` · ${p.skipped} already there` : ''}{p.failed ? ` · ${p.failed} could not be read` : ''}
                       </p>
+                      {driveJob.status === 'cancelled' && (
+                        <p className="mt-1 text-xs font-semibold text-[#665f58]">
+                          Import stopped. Photos already copied stay in the album; paste the same link again to continue.
+                        </p>
+                      )}
                       {driveJob.status === 'failed' && (
                         <p className="mt-1 text-xs font-semibold text-red-700">
                           {driveJob.error || 'The import stopped.'} Paste the same link again to continue where it left off.
