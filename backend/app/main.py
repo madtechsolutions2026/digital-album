@@ -307,6 +307,9 @@ if os.environ.get("FRONTEND_DIST"):
         target = (base / frontend_path).resolve()
         if not target.is_relative_to(base):
             raise HTTPException(404)
+        # Static pages kept as folders (e.g. /guides/some-page/ -> index.html)
+        if target.is_dir() and (target / "index.html").is_file():
+            target = target / "index.html"
         if target.is_file():
             # Hashed build files never change; other files (photos) may be
             # replaced, so browsers check back with the server.

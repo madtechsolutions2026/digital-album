@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /platform
+Disallow: /login
+Disallow: /api/
+
+Sitemap: https://madalbum.madtechsolutions.tech/sitemap.xml
