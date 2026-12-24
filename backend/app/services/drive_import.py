@@ -180,12 +180,16 @@ async def build_plan(client: DriveClient, folder_id: str, root_chapter: str) -> 
 def to_webp(data: bytes) -> bytes:
     """A 1920px WebP, upright, as the browser upload makes it."""
     with Image.open(io.BytesIO(data)) as im:
+        # JPEGs decode straight at 1/2, 1/4 or 1/8 size: several times faster and
+        # far less memory than decoding a 24 MP original and shrinking it after.
+        if im.format == "JPEG":
+            im.draft("RGB", (1920, 1920))
         im = ImageOps.exif_transpose(im)
         if im.mode not in ("RGB", "L"):
             im = im.convert("RGB")
         im.thumbnail((1920, 1920), Image.LANCZOS)
         out = io.BytesIO()
-        im.save(out, "WEBP", quality=80, method=4)
+        im.save(out, "WEBP", quality=80, method=3)
         return out.getvalue()
 
 

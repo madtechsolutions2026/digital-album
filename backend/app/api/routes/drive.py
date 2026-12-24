@@ -10,6 +10,7 @@ POST /api/events/{event_id}/drive-import  {link, chapter}
 
 import asyncio
 import logging
+import os
 from typing import Optional
 from uuid import uuid4
 
@@ -31,6 +32,7 @@ router = APIRouter(prefix="/api/events", tags=["drive-import"])
 
 # One import per event at a time; a second request reports the running one
 _active_imports: dict = {}
+DOWNLOAD_WORKERS = 8  # photos fetched from Drive at the same time
 
 
 class DriveImportRequest(BaseModel):
@@ -162,41 +164,73 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
             used = (await studio_usage(db, studio_id))["bytes"] if limit else 0
 
             service = _photo_service(db)
+
+            # Everything still to copy, in chapter order
+            queue = []
             for drive_chapter, files in plan.chapters.items():
                 chapter = rename[drive_chapter]
-                done_names = have.get(chapter, set())
+                done_names = have.setdefault(chapter, set())
                 for f in files:
-                    if job_store.is_cancel_requested(job_id):
-                        job_store.update(job_id, status="cancelled", progress=dict(prog))
-                        return
-                    prog["current"] = f"{chapter}: {f.name}"
-                    name = webp_name(f.name)
-                    if name in done_names or f.name in done_names:
+                    if webp_name(f.name) in done_names or f.name in done_names:
                         prog["skipped"] += 1
+                        prog["done"] += 1
                     elif f.size and f.size > MAX_DOWNLOAD_BYTES:
                         prog["failed"] += 1
+                        prog["done"] += 1
                     else:
-                        try:
-                            raw = await client.download(f.file_id)
+                        queue.append((chapter, f))
+            job_store.update(job_id, progress=dict(prog))
+
+            # Several downloads at once (network-bound), shrinking limited to the
+            # server's cores (CPU-bound), saving one at a time on the shared session.
+            cpu = asyncio.Semaphore(max(1, min(4, os.cpu_count() or 1)))
+            save_lock = asyncio.Lock()
+            state = {"used": used, "full": False, "next": 0}
+
+            async def worker():
+                while not state["full"] and state["next"] < len(queue):
+                    if job_store.is_cancel_requested(job_id):
+                        return
+                    chapter, f = queue[state["next"]]
+                    state["next"] += 1
+                    name = webp_name(f.name)
+                    prog["current"] = f"{chapter}: {f.name}"
+                    try:
+                        raw = await client.download(f.file_id)
+                        async with cpu:
                             data = await asyncio.to_thread(to_webp, raw)
-                            if limit and used + len(data) > limit:
-                                job_store.update(job_id, status="failed", progress=dict(prog),
-                                                 error="Your Mad Album storage is full. Delete old events or contact MadTech for more space.")
+                        del raw
+                        async with save_lock:
+                            if limit and state["used"] + len(data) > limit:
+                                state["full"] = True
                                 return
-                            await service.upload_photo(file_content=data, filename=name, event_id=event_id,
-                                                       skip_face_detection=True, category=chapter)
-                            await db.commit()
-                            used += len(data)
-                            done_names.add(name)
-                            prog["added"] += 1
-                        except Exception as e:  # one bad file never stops the import
-                            await db.rollback()
-                            prog["failed"] += 1
-                            logger.warning(f"Drive import: {f.name} failed: {e}")
+                            try:
+                                await service.upload_photo(file_content=data, filename=name, event_id=event_id,
+                                                           skip_face_detection=True, category=chapter)
+                                await db.commit()
+                            except Exception:
+                                await db.rollback()
+                                raise
+                            state["used"] += len(data)
+                            have[chapter].add(name)
+                        prog["added"] += 1
+                    except Exception as e:  # one bad file never stops the import
+                        prog["failed"] += 1
+                        logger.warning(f"Drive import: {f.name} failed: {e}")
                     prog["done"] += 1
                     job_store.update(job_id, progress=dict(prog))
                     if prog["done"] % 25 == 0:
                         event_photos_cache.invalidate(str(event_id))
+
+            await asyncio.gather(*(worker() for _ in range(min(DOWNLOAD_WORKERS, len(queue) or 1))))
+
+            if job_store.is_cancel_requested(job_id):
+                job_store.update(job_id, status="cancelled", progress=dict(prog))
+                return
+            if state["full"]:
+                job_store.update(job_id, status="failed", progress=dict(prog),
+                                 error="Your Mad Album storage is full. Delete old events or contact MadTech for more space.")
+                return
 
         events_list_cache.invalidate(f"studio:{studio_id}")
         event_photos_cache.invalidate(str(event_id))
