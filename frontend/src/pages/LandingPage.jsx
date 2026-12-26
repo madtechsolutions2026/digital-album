@@ -7,6 +7,7 @@ import MadAlbumLogo from '../components/brand/MadAlbumLogo';
 import ProductDemo from '../components/landing/ProductDemo';
 import { MAD_ALBUM, THEME_PRESETS } from '../config/studio';
 import { LEGAL_LINKS } from '../content/legal';
+import { FREE_STORAGE, PAGES } from '../content/seo';
 
 // ---- Contact -------------------------------------------------------------
 const OWNER = 'Madhu Kunchala';
@@ -42,7 +43,7 @@ const COMPARE = [
 ];
 
 // Keep in step with the pricing PDF sent to studios and with /terms.
-const PLANS = [
+export const PLANS = [
   { name: 'Starter', storage: '100 GB', price: '₹2,499', pitch: 'To try it on your next events.' },
   { name: 'Studio', storage: '250 GB', price: '₹4,999', pitch: 'For studios shooting every month.', popular: true },
   { name: 'Pro', storage: '500 GB', price: '₹8,999', pitch: 'For busy seasons.' },
@@ -50,9 +51,9 @@ const PLANS = [
 ];
 const PLAN_ITEMS = ['No limit on events or chapters', 'AI face search for guests', 'Your logo, name and colours'];
 
-const FAQ = [
+export const FAQ = [
   ['Is it only for weddings?', 'No. Use it for birthdays, baby showers, corporate events, school and college functions, or any event. You choose the type, and name the chapters yourself.'],
-  ['Can I try it first?', 'Yes. Register your studio with your email and start with 5 GB of free storage. To buy a plan, message us on WhatsApp.'],
+  ['Can I try it first?', 'Yes. Every new studio gets 5 GB of storage free. Register with your email; no card needed. To buy a plan, message us on WhatsApp.'],
   ['How is storage counted?', 'We count the size of the JPEG, PNG or WebP photos you upload. Split your storage between events and chapters as you like. Deleting photos frees space.'],
   ['Do you keep my original photos?', 'No. Mad Album is for viewing and sharing, not backup. It keeps a copy of each photo sized for phones and screens (up to 1920 pixels). Please keep your originals.'],
   ['How many events can I create?', 'As many as your storage allows. Each event gets its own album, link and QR code, with as many chapters as you need.'],
@@ -94,7 +95,7 @@ function PhotoStrip() {
         <div className="mt-12 grid grid-flow-dense grid-cols-2 auto-rows-[130px] gap-3 sm:auto-rows-[170px] md:grid-cols-4">
           {GALLERY.map((src) => (
             <div key={src} className={`overflow-hidden rounded-2xl bg-lp-stone ${!shape[src] ? 'hidden' : shape[src] === 'tall' ? 'row-span-2' : ''}`}>
-              <Photo src={src} eager
+              <Photo src={src} eager alt="Event photo as shown in a Mad Album online album"
                 onFound={(img) => setShape((m) => ({ ...m, [src]: img.naturalHeight > img.naturalWidth ? 'tall' : 'wide' }))}
                 className="h-full w-full object-cover transition duration-700 hover:scale-105" />
             </div>
@@ -194,7 +195,7 @@ export default function LandingPage() {
   const [theme, setTheme] = useState(THEME_PRESETS[1]);
   const [open, setOpen] = useState(0);
   const [menu, setMenu] = useState(false);
-  useEffect(() => { document.title = 'Mad Album | Branded event albums for photo studios'; }, []);
+  useEffect(() => { document.title = PAGES['/'].title; }, []);
 
   const nav = [['How it works', '#how'], ['Features', '#features'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Contact', '#contact']];
 
@@ -229,7 +230,7 @@ export default function LandingPage() {
         <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-lp-stone via-[#f3e6e3] to-lp-warm blur-3xl" />
         <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-14 md:pt-20">
           <Reveal className="mx-auto max-w-3xl text-center">
-            <Eyebrow>For photo studios</Eyebrow>
+            <Eyebrow>Event photo sharing for photo studios</Eyebrow>
             <h1 className="mt-5 font-garamond text-[2.9rem] font-normal leading-[1.04] tracking-[-0.01em] md:text-[4.4rem]">
               Every guest finds their photos with <span className="italic text-lp-wine">one selfie</span>
             </h1>
@@ -238,13 +239,14 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href="/register" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
-                Register your studio <ArrowRight size={16} />
+                Start with {FREE_STORAGE} free <ArrowRight size={16} />
               </a>
               <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full border border-lp-line2 bg-white px-6 py-3.5 text-sm font-semibold hover:bg-lp-stone">
                 <MessageCircle size={17} /> Book a free demo
               </a>
             </div>
-            <p className="mt-6 text-[13px] text-lp-ink/50">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
+            <p className="mt-6 text-sm font-medium text-lp-ink/70">{FREE_STORAGE} of free storage for every new studio. No card needed.</p>
+            <p className="mt-1.5 text-[13px] text-lp-ink/60">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
           </Reveal>
           <Reveal delay={150} className="mt-14">
             <ProductDemo />
@@ -351,7 +353,14 @@ export default function LandingPage() {
       <section id="pricing" className="scroll-mt-20 bg-lp-warm py-20">
         <div className="mx-auto max-w-6xl px-5">
           <SectionTitle eyebrow="Pricing" title="Simple plans for every studio" text="One yearly price. Add as many events and chapters as your storage allows." />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <Reveal className="mt-10 flex flex-col items-start justify-between gap-5 rounded-3xl border border-lp-wine/25 bg-white p-7 sm:flex-row sm:items-center">
+            <div>
+              <h3 className="text-xl font-bold">Start free with {FREE_STORAGE}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-lp-ink/65">Every new studio gets {FREE_STORAGE} of storage free, with AI face search and your own branding. No card needed.</p>
+            </div>
+            <a href="/register" className="flex shrink-0 items-center gap-2 rounded-full bg-lp-wine px-6 py-3 text-sm font-bold text-white hover:bg-lp-wine2">Register free <ArrowRight size={16} /></a>
+          </Reveal>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {PLANS.map((p, i) => (
               <Reveal key={p.name} delay={i * 110} className={`relative flex flex-col rounded-3xl p-7 transition duration-300 hover:-translate-y-1 ${p.popular ? 'bg-lp-ink text-white shadow-soft-xl lg:-my-3 lg:py-10' : 'border border-lp-line bg-white shadow-soft'}`}>
                 {p.popular && <span className="absolute -top-3 left-7 rounded-full bg-lp-wine px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">Most popular</span>}
@@ -410,7 +419,7 @@ export default function LandingPage() {
           <div className="relative grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
               <h2 className="font-garamond text-[2.3rem] font-normal leading-tight md:text-[2.9rem]">See Mad Album on one of your events</h2>
-              <p className="mt-4 max-w-lg text-white/65">Send us a message and we'll set up your studio account and walk you through your first album.</p>
+              <p className="mt-4 max-w-lg text-white/65">Register and start with 5 GB free, or send us a message and we'll walk you through your first album.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold hover:bg-lp-wine2">
                   <MessageCircle size={17} /> WhatsApp us
@@ -444,7 +453,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-4">
             <div className="space-y-2.5">
               <p className="font-semibold">Product</p>
-              {nav.slice(0, 4).map(([l, h]) => <a key={h} href={h} className="block text-white/55 hover:text-white">{l}</a>)}
+              {[...nav.slice(0, 4), ['Guides', '/guides/']].map(([l, h]) => <a key={h} href={h} className="block text-white/55 hover:text-white">{l}</a>)}
             </div>
             <div className="space-y-2.5">
               <p className="font-semibold">Studios</p>

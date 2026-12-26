@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /platform
-Disallow: /login
 Disallow: /api/
+Disallow: /storage/
 
 Sitemap: https://madalbum.madtechsolutions.tech/sitemap.xml

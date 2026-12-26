@@ -310,7 +310,11 @@ async def root():
     frontend = os.environ.get("FRONTEND_DIST")
     if frontend:
         from starlette.responses import FileResponse
-        return FileResponse(os.path.join(frontend, "index.html"), headers={"Cache-Control": "no-cache"})
+        # Built by scripts/prerender.mjs: the page with its text and search tags
+        page = os.path.join(frontend, "pages", "home.html")
+        if not os.path.isfile(page):
+            page = os.path.join(frontend, "index.html")
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
     return {
         "name": "AI Wedding Photo Portal API",
         "version": "1.0.0",
@@ -334,6 +338,12 @@ if os.environ.get("FRONTEND_DIST"):
         target = (base / frontend_path).resolve()
         if not target.is_relative_to(base):
             raise HTTPException(404)
+        # Public pages written at build time (register, privacy, terms, ...)
+        name = frontend_path.strip("/")
+        if name and "/" not in name and "." not in name:
+            page = base / "pages" / f"{name}.html"
+            if page.is_file():
+                return FileResponse(page, headers={"Cache-Control": "no-cache"})
         # Static pages kept as folders (e.g. /guides/some-page/ -> index.html)
         if target.is_dir() and (target / "index.html").is_file():
             target = target / "index.html"

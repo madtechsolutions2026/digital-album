@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, MailCheck, MessageCircle } from 'lucide-react';
+import { PAGES } from '../content/seo';
 import MadAlbumLogo from '../components/brand/MadAlbumLogo';
 import { authAPI, errorText } from '../lib/api';
 
@@ -94,7 +95,7 @@ export default function RegisterPage() {
   const set = (key) => (e) => setF({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   useEffect(() => {
-    document.title = 'Register your studio | Mad Album';
+    document.title = PAGES['/register'].title;
     authAPI.me().then((r) => { if (r.data?.data?.home) window.location.replace(r.data.data.home); }).catch(() => {});
     authAPI.registerInfo().then((r) => setInfo(r.data.data)).catch(() => setInfo({ open: false }));
   }, []);
