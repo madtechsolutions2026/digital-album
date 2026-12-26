@@ -57,6 +57,7 @@ async def lifespan(app: FastAPI):
     - Cleanup resources
     """
     # Startup
+    small_photos_task = None
     logger.info("Starting AI Wedding Photo Portal backend...")
     
     try:
@@ -72,6 +73,13 @@ async def lifespan(app: FastAPI):
         from app.services.bootstrap import ensure_initial_accounts
         await ensure_initial_accounts()
 
+        # Photos uploaded before small copies existed get one in the background
+        if settings.STORAGE_TYPE == "local":
+            import asyncio
+            from app.services.file_storage import FileStorageService
+            from app.services.small_photos import fill_in_missing
+            small_photos_task = asyncio.create_task(fill_in_missing(FileStorageService().base_path))
+
         # Log startup complete
         logger.info("Application startup complete")
         
@@ -83,6 +91,8 @@ async def lifespan(app: FastAPI):
     
     # Shutdown
     logger.info("Shutting down application...")
+    if small_photos_task:
+        small_photos_task.cancel()
     
     try:
         # Close database connections
@@ -194,6 +204,12 @@ def create_app() -> FastAPI:
     storage_root = Path(storage_path).resolve()
     storage_root.mkdir(parents=True, exist_ok=True)
 
+    from app.services.small_photos import SMALL, get_small
+
+    # Every stored file has a random name and never changes, so a phone that
+    # has seen a photo doesn't need to fetch it again.
+    PHOTO_CACHE = {"Cache-Control": "private, max-age=2592000, immutable"}
+
     @app.get("/storage/{relative_path:path}", include_in_schema=False)
     async def serve_private_photo(
         relative_path: str,
@@ -205,6 +221,15 @@ def create_app() -> FastAPI:
         def inside(root: Path, candidate: Path) -> bool:
             # Blocks ../ tricks: only files under the photo folders are served.
             return candidate == root or root in candidate.parents
+
+        # Small copy for the album grid; the photo itself if there isn't one
+        if clean_path.startswith(f"{SMALL}/") and clean_path.endswith(".webp"):
+            clean_path = clean_path[len(SMALL) + 1:-len(".webp")]
+            small = None
+            if inside(storage_root, (storage_root / clean_path).resolve()) and (storage_root / clean_path).is_file():
+                small = await get_small(storage_root, clean_path)
+            if small:
+                return FileResponse(small, media_type="image/webp", headers=PHOTO_CACHE)
 
         photo_path = (storage_root / clean_path).resolve()
         if not (inside(storage_root, photo_path) and photo_path.is_file()):
@@ -221,7 +246,7 @@ def create_app() -> FastAPI:
         elif clean_path.endswith(".png"):
             content_type = "image/png"
 
-        return FileResponse(photo_path, media_type=content_type)
+        return FileResponse(photo_path, media_type=content_type, headers=PHOTO_CACHE)
 
     logger.info(f"Private photo files served from {storage_root}")
     

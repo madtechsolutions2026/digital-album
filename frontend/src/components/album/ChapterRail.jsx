@@ -1,3 +1,4 @@
+import { sized, fallbackTo } from '../../lib/media';
 // Chapters as a row of arch windows - swipe on mobile, wraps on desktop.
 export default function ChapterRail({ chapters, onOpen }) {
   if (chapters.length < 2) return null;
@@ -21,7 +22,8 @@ export default function ChapterRail({ chapters, onOpen }) {
               <div className="arch aspect-[3/4.3] bg-blush ring-1 ring-kumkum/10">
                 {cover && (
                   <img
-                    src={cover.file_path}
+                    src={sized(cover.file_path, 640)}
+                    onError={fallbackTo(cover.file_path)}
                     alt=""
                     loading="lazy"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"

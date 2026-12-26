@@ -18,6 +18,7 @@ import { STUDIO } from './config/studio';
 import CreateEventFlow from './components/studio/CreateEventFlow';
 import PhotoCounter from './components/studio/PhotoCounter';
 import { topOf } from './lib/album';
+import { sized } from './lib/media';
 
 const NAV_ITEMS = [
   { id: 'Overview', label: 'Overview', icon: LayoutDashboard },
@@ -145,7 +146,7 @@ function SideBar({ page, setPage, activeEvent, reviewCount }) {
 
       <div className="relative mt-auto overflow-hidden rounded-2xl bg-ink text-white">
         <img
-          src={activeEvent?.cover_url || backdropFor(STUDIO.backdrops?.portrait, activeEvent?.id)}
+          src={coverThumb(activeEvent?.cover_url) || backdropFor(STUDIO.backdrops?.portrait, activeEvent?.id)}
           alt=""
           className="absolute inset-0 h-full w-full object-cover object-[50%_30%]"
         />
@@ -200,8 +201,13 @@ function PageBanner({ tone = 'light', title, subtitle, children }) {
   );
 }
 
+// A cover may end in '#focus=x,y'; the small copy is fetched without it
+function coverThumb(url) {
+  return url ? sized(url.replace(/#focus=.*$/, ''), 640) : null;
+}
+
 function eventThumb(event) {
-  return event.cover_url || backdropFor(STUDIO.backdrops?.landscape, event.id);
+  return coverThumb(event.cover_url) || backdropFor(STUDIO.backdrops?.landscape, event.id);
 }
 
 function formatEventDate(date) {
@@ -1127,7 +1133,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                 {activeFolder.photos.map((p) => (
                   <div key={p.photo_id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#e7e4e1] bg-[#f3f2f0]">
                     <img
-                      src={mediaUrl(p.file_path)}
+                      src={sized(mediaUrl(p.file_path), 640)}
                       alt="Ceremony photo"
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       loading="lazy"

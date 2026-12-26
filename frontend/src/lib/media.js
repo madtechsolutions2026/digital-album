@@ -1,9 +1,10 @@
 // Web-sized copies of R2 photos live next to the originals:
 //   <r2 host>/_sized/640/<original key>.webp   grid, cards, thumbnails
 //   <r2 host>/_sized/2048/<original key>.webp  cover and full-screen viewer
+// Photos kept on our own server have one small copy, 720px wide:
+//   /storage/_sized/720/<path>.webp
 // Originals stay untouched and are what downloads use. Photos without a
-// sized copy (older uploads, local storage) fall back to the original via
-// fallbackTo().
+// sized copy fall back to the original via fallbackTo().
 
 import { STUDIO } from '../config/studio';
 
@@ -20,8 +21,12 @@ export function media(url) {
   }
 }
 
+const LOCAL = /^(.*\/storage\/)((?!_sized\/|selfies\/|studios\/)[^?#]+\/[^?#]+)$/;
+
 export function sized(url, size) {
   if (!url) return url;
+  const local = url.match(LOCAL);
+  if (local) return size <= 720 ? `${local[1]}_sized/720/${local[2]}.webp` : url;
   try {
     const u = new URL(url);
     if (!u.hostname.endsWith('.r2.dev') || u.pathname.startsWith('/_sized/') || u.pathname.startsWith('/common/')) return media(url);
@@ -34,6 +39,7 @@ export function sized(url, size) {
 // srcset so the browser fetches the small copy unless the tile is big
 export function sizedSet(url) {
   const small = sized(url, 640);
+  if (LOCAL.test(url || '')) return `${small} 720w, ${url} 1920w`;
   return small === url ? undefined : `${small} 640w, ${sized(url, 2048)} 2048w`;
 }
 

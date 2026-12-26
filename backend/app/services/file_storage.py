@@ -19,6 +19,7 @@ from PIL import Image
 from app.config import get_settings
 from app.exceptions import ValidationError
 from app.services.image_compressor import ImageCompressor
+from app.services.small_photos import make_small, small_path
 
 
 class FileStorageService:
@@ -113,6 +114,7 @@ class FileStorageService:
             # Write compressed bytes to file
             with open(full_path, 'wb') as f:
                 f.write(compressed_bytes)
+            make_small(self.base_path, relative_path)
             
             compression_info = self.compressor.get_compression_info(compressed_bytes)
             
@@ -184,6 +186,7 @@ class FileStorageService:
         try:
             with open(event_dir / filename, 'wb') as f:
                 f.write(data)
+            make_small(self.base_path, relative_path)
 
             self.logger.info(
                 f"Image stored as-is: {relative_path} ({len(data) / 1024:.1f}KB, no re-encode)",
@@ -307,6 +310,7 @@ class FileStorageService:
                 return False
             
             full_path.unlink()
+            small_path(self.base_path, full_path.relative_to(self.base_path).as_posix()).unlink(missing_ok=True)
             self.logger.info(f"File deleted: {relative_path}")
             return True
             
