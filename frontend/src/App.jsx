@@ -39,7 +39,7 @@ export function albumUrl(shareSlug) {
   return `${window.location.origin}/${STUDIO.slug}/${shareSlug}`;
 }
 
-const CATEGORIES = ['Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Pre-Wedding', 'Cocktail', 'Other'];
+const CATEGORIES = ['Highlights', 'Other']; // for an event without chapters
 
 // The event's own chapter order from the server, falling back to the fixed list
 function chaptersFor(event) {
@@ -294,7 +294,7 @@ function Overview({ setPage, activeEvent, events, setActiveEvent, onNewEvent, on
       <PageBanner
         tone="dark"
         title={activeEvent ? activeEvent.name : `Welcome to ${STUDIO.name}`}
-        subtitle={activeEvent ? meta || 'Active event' : 'Create an event, upload photos by chapter, then share one album link with the couple.'}
+        subtitle={activeEvent ? meta || 'Active event' : 'Create an event, upload photos by chapter, then share one album link with your client.'}
       >
         {activeEvent ? (
           <>
@@ -375,7 +375,7 @@ function EventsView({ events, activeEvent, setActiveEvent, onNewEvent, onOpenQr,
     <>
       <PageBanner
         title="Events"
-        subtitle="Every wedding, its chapters and its client album link, in one place."
+        subtitle="Every event, its chapters and its client album link, in one place."
       >
         <button onClick={onNewEvent} className="primary-button shadow-md shadow-stone-900/10">
           <ImagePlus size={17} /> Create event
@@ -522,7 +522,7 @@ function GuestsView({ guests, onOpenGuestGallery }) {
 }
 
 // 4. UPLOADS SCREEN (WHERE PHOTOGRAPHER UPLOADS CEREMONY PHOTOS)
-function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCategory = 'Haldi' }) {
+function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCategory = '' }) {
   const [category, setCategory] = useState(() =>
     chaptersFor(activeEvent).includes(initialCategory) ? initialCategory : chaptersFor(activeEvent)[0]
   );
@@ -800,12 +800,12 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
             <Layers size={10} /> Folder Vault Mode
           </span>
         </div>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Ceremony Photo Ingest</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Upload photos</h1>
         <p className="mt-1 text-sm text-[#7d7874]">
           {activeEvent ? (
             <>
               Active Vault: <b className="text-kumkum">{activeEvent.name}</b> (Code: <span className="font-mono">{activeEvent.access_code}</span>).
-              Select a ceremony folder, then dump your high-res folders.
+              Select a chapter, then dump your high-res folders.
             </>
           ) : (
             'Select or create an event from the Events tab before uploading photos.'
@@ -821,7 +821,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           <section className="soft-card rounded-3xl p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681]">1. Select Ceremony Folder</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8c8681]">1. Select a chapter</p>
                 <p className="text-xs text-[#8d8985]">Photos dumped will be organized and categorized into this folder</p>
               </div>
               <button
@@ -939,7 +939,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                   <FolderUp size={30} />
                 </div>
                 <h3 className="mt-4 text-base font-bold text-ink">
-                  Drag and drop your ceremony folder here, or click to browse
+                  Drag and drop your photo folder here, or click to browse
                 </h3>
                 <p className="mt-1 text-xs text-[#8d8985] max-w-md mx-auto">
                   Choose a whole folder at its full size. Photos already in this chapter are skipped, so you can choose a folder again to resume.
@@ -1021,7 +1021,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                 <Cloud size={14} /> Or import from Google Drive
               </p>
               <p className="text-xs text-[#8d8985]">
-                Paste a Drive folder link shared as <b>"Anyone with the link"</b>. Each sub-folder (Haldi, Mehendi...) becomes its own
+                Paste a Drive folder link shared as <b>"Anyone with the link"</b>. Each sub-folder becomes its own
                 chapter; photos loose in the folder go to <b className="text-kumkum">{category}</b>. You can close this tab while it runs.
               </p>
             </div>
@@ -1129,7 +1129,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                       {activeFolder.count} photos
                     </span>
                   </h3>
-                  <p className="text-xs text-[#8d8985]">Existing ceremony photographs archived in this vault</p>
+                  <p className="text-xs text-[#8d8985]">Photos already in this chapter</p>
                 </div>
               </div>
 
@@ -1138,7 +1138,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                   <div key={p.photo_id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#e7e4e1] bg-[#f3f2f0]">
                     <img
                       src={sized(mediaUrl(p.file_path), 640)}
-                      alt="Ceremony photo"
+                      alt="Event photo"
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       loading="lazy"
                     />
@@ -1861,7 +1861,7 @@ export default function App() {
   const [guests, setGuests] = useState(() => albumStore.getGuests());
   const [reviewCandidates, setReviewCandidates] = useState(() => albumStore.getReviewCandidates());
   const [photos, setPhotos] = useState(() => albumStore.getPhotos());
-  const [uploadCategory, setUploadCategory] = useState('Haldi');
+  const [uploadCategory, setUploadCategory] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
   // Modals

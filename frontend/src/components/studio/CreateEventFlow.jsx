@@ -4,9 +4,7 @@ import { X, Plus, ArrowUp, ArrowDown, Check, Upload, BookImage, ChevronLeft } fr
 import ShareCard from './ShareCard';
 import { eventsAPI } from '../../lib/api';
 import StudioLogo from '../ui/StudioLogo';
-import { STUDIO, CHAPTER_SUGGESTIONS } from '../../config/studio';
-
-const STARTER = ['Haldi', 'Mehendi', 'Wedding', 'Reception'];
+import { EVENT_TYPES } from '../../config/studio';
 
 function splitNames(name = '') {
   const parts = name.split(/\s+(?:&|\+|and|weds)\s+/i).map((s) => s.trim()).filter(Boolean);
@@ -21,11 +19,18 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
   const [name, setName] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [venue, setVenue] = useState('');
-  const [chapters, setChapters] = useState(STARTER);
+  const [type, setType] = useState(EVENT_TYPES[0]);
+  const [chapters, setChapters] = useState(EVENT_TYPES[0].starter);
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
+
+  // A new type brings its own chapters, unless the studio already changed them
+  const pickType = (t) => {
+    if (chapters.join('|') === type.starter.join('|')) setChapters(t.starter);
+    setType(t);
+  };
 
   const has = (c) => chapters.some((x) => x.toLowerCase() === c.toLowerCase());
   const toggle = (c) => setChapters((prev) => (has(c) ? prev.filter((x) => x.toLowerCase() !== c.toLowerCase()) : [...prev, c]));
@@ -101,9 +106,22 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 <p className="mt-1 text-sm text-[#7d7874]">This is what your client sees on the album cover.</p>
 
                 <div className="mt-6 space-y-4">
-                  <Field label="Couple names">
-                    <input autoFocus value={name} onChange={(e) => setName(e.target.value)} required className="form-input" placeholder="Sharanya + Bharath" />
-                    <span className="mt-1 block text-xs text-[#918d89]">Use + or & between names to stack them on the cover.</span>
+                  <fieldset>
+                    <legend className="mb-1.5 block text-sm font-semibold text-ink">Type of event</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {EVENT_TYPES.map((t) => (
+                        <button key={t.id} type="button" onClick={() => pickType(t)} aria-pressed={t === type}
+                          className={`h-10 rounded-full px-4 text-sm font-medium transition ${
+                            t === type ? 'bg-kumkum text-white' : 'bg-white text-[#4c443d] ring-1 ring-[#e3e0dc] hover:ring-[#bbb6b0]'
+                          }`}>
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <Field label={type.nameLabel}>
+                    <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} className="form-input" placeholder={type.example} />
+                    {type.hint && <span className="mt-1 block text-xs text-[#7d7874]">{type.hint}</span>}
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Date">
@@ -129,7 +147,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {CHAPTER_SUGGESTIONS.map((c) => {
+                  {[...type.chapters, ...chapters.filter((c) => !type.chapters.some((x) => x.toLowerCase() === c.toLowerCase()))].map((c) => {
                     const on = has(c);
                     return (
                       <button
@@ -148,7 +166,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </div>
 
                 <form onSubmit={(e) => { e.preventDefault(); addCustom(); }} className="mt-3 flex gap-2">
-                  <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own, e.g. Bangle ceremony" className="form-input" />
+                  <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Add your own category" className="form-input" />
                   <button disabled={!custom.trim()} className="secondary-button !py-2.5 shrink-0 disabled:opacity-40">
                     <Plus size={15} /> Add
                   </button>
@@ -198,7 +216,7 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
                 </motion.div>
                 <h2 className="display-font mt-4 text-[1.9rem] leading-tight text-ink">{created.name} is ready</h2>
                 <p className="mt-1 text-sm text-[#7d7874]">
-                  Send the link now so the couple can bookmark it, or after uploading. The same link shows every photo as you add them.
+                  Send the link to your client now, or after uploading. The same link shows every photo as you add them.
                 </p>
 
                 <div className="mt-5">
@@ -230,14 +248,14 @@ export default function CreateEventFlow({ onClose, onCreated, onUpload, onOpenAl
         {/* Live preview of what the client will see */}
         <aside className="hidden md:flex w-[19rem] shrink-0 flex-col items-center justify-center bg-ink px-6 py-8">
           <p className="mb-4 text-xs text-white/60">What your client sees</p>
-          <PhonePreview name={name || created?.name} date={date} venue={venue} chapters={chapters} />
+          <PhonePreview placeholder={type.nameLabel} name={name || created?.name} date={date} venue={venue} chapters={chapters} />
         </aside>
       </motion.div>
     </motion.div>
   );
 }
 
-function PhonePreview({ name, date, venue, chapters }) {
+function PhonePreview({ placeholder, name, date, venue, chapters }) {
   const names = splitNames(name || '');
   const meta = [
     date ? new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '',
@@ -262,7 +280,7 @@ function PhonePreview({ name, date, venue, chapters }) {
                 {names[1]}
               </>
             ) : (
-              name || 'Couple names'
+              name || placeholder
             )}
           </p>
           {meta && <p className="mt-2 text-center text-[0.6rem] text-porcelain/70">{meta}</p>}

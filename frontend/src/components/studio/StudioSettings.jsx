@@ -45,7 +45,7 @@ function Preview({ theme, name, tagline }) {
           <span className="h-6 w-6 rounded-full" style={{ background: theme.ink }} />
           <span className="text-xs font-bold" style={{ color: theme.ink }}>{name || 'Your studio'}</span>
         </div>
-        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: theme.accent }}>The wedding of</p>
+        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: theme.accent }}>Photo album</p>
         <p className="mt-1 font-display text-[1.7rem] leading-tight" style={{ color: theme.ink }}>Ananya &amp; Rohan</p>
         <div className="mt-3 h-px w-16" style={{ background: theme.accent }} />
         <p className="mt-3 text-[11px]" style={{ color: theme.ink, opacity: 0.7 }}>{tagline || 'Photographs by your studio'}</p>
@@ -181,7 +181,7 @@ export default function StudioSettings({ onShowToast }) {
                 <input className="form-input" value={form.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
               </Field>
               <Field label="Tagline">
-                <input className="form-input" value={form.tagline} maxLength={200} placeholder="Wedding photographers & filmmakers"
+                <input className="form-input" value={form.tagline} maxLength={200} placeholder="Photographers & filmmakers"
                   onChange={(e) => set({ tagline: e.target.value })} />
               </Field>
             </div>

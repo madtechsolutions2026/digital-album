@@ -91,20 +91,52 @@ export function applyStudio(branding) {
   applyTheme(STUDIO.theme);
 }
 
-// Suggested chapter names in the admin "Add chapter" picker.
-export const CHAPTER_SUGGESTIONS = [
-  'Pre-Wedding',
-  'Bride Getting Ready',
-  'Groom Getting Ready',
-  'Haldi',
-  'Mehendi',
-  'Sangeet',
-  'Cocktail Party',
-  'Baraat',
-  'Wedding',
-  'Muhurtham',
-  'Reception',
-  'Family Portraits',
-  'Couple Portraits',
-  'Candid',
+// What a studio can shoot. The type only shapes the new-event form (the name
+// box, its example and the suggested chapters); it is not stored.
+export const EVENT_TYPES = [
+  {
+    id: 'wedding', label: 'Wedding', nameLabel: 'Couple names', example: 'Sharanya + Bharath',
+    hint: 'Use + or & between names to stack them on the cover.',
+    starter: ['Haldi', 'Mehendi', 'Wedding', 'Reception'],
+    chapters: ['Engagement', 'Pre-Wedding', 'Bride Getting Ready', 'Groom Getting Ready', 'Haldi', 'Mehendi', 'Sangeet', 'Cocktail Party',
+      'Baraat', 'Wedding', 'Muhurtham', 'Reception', 'Family Portraits', 'Couple Portraits', 'Candid'],
+  },
+  {
+    id: 'birthday', label: 'Birthday', nameLabel: 'Event name', example: "Aarav's 1st Birthday",
+    starter: ['Decor', 'Cake Cutting', 'Family', 'Guests'],
+    chapters: ['Decor', 'Entry', 'Cake Cutting', 'Games', 'Stage', 'Family', 'Friends', 'Guests', 'Portraits', 'Candid'],
+  },
+  {
+    id: 'baby', label: 'Baby and family', nameLabel: 'Event name', example: "Meera's Baby Shower",
+    starter: ['Ceremony', 'Family', 'Portraits', 'Guests'],
+    chapters: ['Maternity', 'Newborn', 'Ceremony', 'Cradle Ceremony', 'Naming Ceremony', 'Rituals', 'Decor', 'Family', 'Portraits', 'Guests', 'Candid'],
+  },
+  {
+    id: 'corporate', label: 'Corporate', nameLabel: 'Event name', example: 'Acme Annual Day 2026',
+    starter: ['Arrivals', 'Stage', 'Awards', 'Group Photos'],
+    chapters: ['Arrivals', 'Inauguration', 'Stage', 'Speakers', 'Panel', 'Awards', 'Audience', 'Networking', 'Dinner', 'Team', 'Group Photos', 'Candid'],
+  },
+  {
+    id: 'school', label: 'School or college', nameLabel: 'Event name', example: 'City School Sports Day',
+    starter: ['Stage', 'Performances', 'Prizes', 'Group Photos'],
+    chapters: ['Inauguration', 'Stage', 'Performances', 'Sports', 'Prizes', 'Graduation', 'Teachers', 'Students', 'Parents', 'Group Photos', 'Candid'],
+  },
+  {
+    id: 'other', label: 'Other', nameLabel: 'Event name', example: 'Housewarming at Rao Residence',
+    starter: ['Highlights', 'Family', 'Guests'],
+    chapters: ['Highlights', 'Decor', 'Ceremony', 'Rituals', 'Stage', 'Performances', 'Portraits', 'Family', 'Friends', 'Guests', 'Group Photos', 'Candid'],
+  },
 ];
+
+// The type whose suggestions best fit chapters an event already has
+export function typeForChapters(chapters = []) {
+  const have = new Set(chapters.map((c) => c.toLowerCase()));
+  const other = EVENT_TYPES[EVENT_TYPES.length - 1];
+  let best = other;
+  let most = 0;
+  for (const t of EVENT_TYPES) {
+    const n = t.chapters.filter((c) => have.has(c.toLowerCase())).length;
+    if (n > most) { best = t; most = n; }
+  }
+  return best;
+}

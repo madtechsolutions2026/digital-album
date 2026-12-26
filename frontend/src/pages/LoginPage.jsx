@@ -42,7 +42,7 @@ export default function LoginPage() {
             <MadAlbumLogo light className="h-10" />
             <div>
               <h1 className="max-w-md text-[2.6rem] font-bold leading-[1.1]">
-                Wedding albums your clients <span className="text-mt-sky">love to open.</span>
+                Event albums your clients <span className="text-mt-sky">love to open.</span>
               </h1>
               <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/70">
                 Upload by chapter, share one link, and let every guest find their own photos with a selfie.

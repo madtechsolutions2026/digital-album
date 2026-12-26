@@ -38,7 +38,7 @@ export default function CoverEditor({ coverUrl, photos, chapters, busy, onSave }
       {shown ? (
         <>
           <p className="text-sm text-[#7d7874]">
-            Tap the couple's faces. That spot stays in view on phones and computers.
+            Tap the faces, or the most important part. That spot stays in view on phones and computers.
           </p>
           <div
             role="button"

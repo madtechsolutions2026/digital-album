@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowUp, ArrowDown, Pencil, Trash2, Plus, Check, X, FolderPlus } from 'lucide-react';
-import { CHAPTER_SUGGESTIONS } from '../../config/studio';
+import { typeForChapters } from '../../config/studio';
 import { sized, fallbackTo } from '../../lib/media';
 import { CoverPicker } from './CoverEditor';
 import { SUB_SEP, isSub, subLabel, topOf } from '../../lib/album';
@@ -108,7 +108,7 @@ export default function ChapterManager({ chapters, counts, photos = [], onReorde
     setAdding('');
   };
 
-  const unused = CHAPTER_SUGGESTIONS.filter((s) => !tops.some((c) => c.toLowerCase() === s.toLowerCase()));
+  const unused = typeForChapters(tops).chapters.filter((s) => !tops.some((c) => c.toLowerCase() === s.toLowerCase()));
 
   return (
     <section className="soft-card rounded-3xl p-5 md:p-6">
@@ -119,7 +119,7 @@ export default function ChapterManager({ chapters, counts, photos = [], onReorde
 
       {chapters.length === 0 && (
         <p className="mt-3 text-sm text-[#201e1b]/60">
-          Add the parts of the wedding (Haldi, Mehendi, Wedding...) before uploading, then upload each set into its chapter.
+          Add the parts of the event before uploading, then upload each set into its chapter.
         </p>
       )}
 

@@ -60,7 +60,7 @@ function PhotoCard({ photo, index, onClick }) {
         {/* Image */}
         <img
           src={photo.file_path}
-          alt={`Wedding photo ${photo.photo_id}`}
+          alt={`Photo ${photo.photo_id}`}
           className={`w-full h-auto transition-transform duration-700 ease-out ${
             isLoaded ? 'opacity-100' : 'opacity-0'
           } ${isHovered ? 'scale-110' : 'scale-100'}`}

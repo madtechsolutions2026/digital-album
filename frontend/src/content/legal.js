@@ -28,7 +28,7 @@ export const LEGAL = {
       ]],
       ['What we handle', [[
         '**Studio account:** studio name, your name, email address, a protected (hashed) form of the password, logo, colours, and the contact details the studio adds. If you start registering but do not enter the code we email you, we delete those details within 2 days.',
-        '**Events and photos:** couple names, date, venue, chapters and the photos a studio uploads or imports from Google Drive.',
+        '**Events and photos:** event name (often the names of the people in it), date, venue, chapters and the photos a studio uploads or imports from Google Drive.',
         '**Face data:** a set of numbers made from each face found in the photos, used only for Find me. See [Face data policy](/face-data).',
         '**Guest selfies:** used for one search and not saved.',
         '**Technical records:** IP address, page requested, time and errors, kept in server logs for security and fixing problems.',
@@ -69,7 +69,7 @@ export const LEGAL = {
         'If your photo is in an album, you can contact the studio or us. See [how to have a photo removed](/face-data).',
       ]],
       ['Children', [
-        'Wedding photos can include children. Studios must have a parent\'s or guardian\'s permission before uploading photos of a child. A parent or guardian can ask us to remove a photo or its face data. Children under 18 should use Find me only with a parent or guardian.',
+        'Event photos can include children. Studios must have a parent\'s or guardian\'s permission before uploading photos of a child. A parent or guardian can ask us to remove a photo or its face data. Children under 18 should use Find me only with a parent or guardian.',
       ]],
       ['People outside India', [
         'Your information is processed in India and may be backed up in another country. If the law where you live gives you more rights, we respect those rights.',

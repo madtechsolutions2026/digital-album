@@ -46,7 +46,7 @@ export default function PhotoModal({ photos, index, onClose, onNavigate }) {
   const handleShare = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ url: photo.file_path, title: 'Wedding photo' });
+        await navigator.share({ url: photo.file_path, title: 'Photo' });
         return;
       } catch {
         // user cancelled or share failed - fall through to clipboard copy
@@ -114,7 +114,7 @@ export default function PhotoModal({ photos, index, onClose, onNavigate }) {
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             src={photo.file_path}
-            alt="Wedding photo"
+            alt="Photo"
             className="max-w-full max-h-[70vh] rounded-2xl shadow-soft-xl object-contain"
           />
         </AnimatePresence>

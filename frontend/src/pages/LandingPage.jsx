@@ -17,7 +17,7 @@ const WA_DEMO = wa('Hi Madhu, I run a photo studio and would like a demo of Mad 
 
 // ---- Content -------------------------------------------------------------
 const STEPS = [
-  { icon: Upload, title: 'Upload by chapter', text: 'Drop in Haldi, Mehendi, Wedding and Reception photos. Each becomes its own chapter.' },
+  { icon: Upload, title: 'Upload by chapter', text: 'Drop in a folder for each part of the event, such as Haldi, Cake Cutting or Awards. Each becomes its own chapter.' },
   { icon: ScanFace, title: 'Faces are matched', text: 'Mad Album reads every face in the album in the background, so guests can search by selfie.' },
   { icon: Link2, title: 'Share one link', text: 'Send the album link or QR code on WhatsApp. No app or sign-up for anyone.' },
   { icon: Images, title: 'Guests find themselves', text: 'Each guest takes a selfie and sees every photo they are in, ready to download.' },
@@ -26,7 +26,7 @@ const STEPS = [
 const FEATURES = [
   { icon: ScanFace, title: '"Find me" with a selfie', text: 'Guests skip scrolling through thousands of photos. One selfie, all their photos.' },
   { icon: Palette, title: 'Your brand on every album', text: 'Your studio name, logo, colours and contact buttons. Mad Album stays in the background.' },
-  { icon: BookOpen, title: 'Albums in chapters', text: 'Clients browse the wedding like a story, function by function.' },
+  { icon: BookOpen, title: 'Albums in chapters', text: 'Clients browse the event like a story, part by part.' },
   { icon: Download, title: 'Easy downloads', text: 'One photo, a chapter or the full album, sized for phones and screens (up to 1920 pixels).' },
   { icon: QrCode, title: 'QR codes for the venue', text: 'Print the QR on a standee so guests open the album on the spot.' },
   { icon: ShieldCheck, title: 'Private links', text: 'Each album has its own link that is hard to guess. Anyone with the link can open the album, so you choose who gets it.' },
@@ -43,14 +43,15 @@ const COMPARE = [
 
 // Keep in step with the pricing PDF sent to studios and with /terms.
 const PLANS = [
-  { name: 'Starter', storage: '100 GB', price: '₹2,499', pitch: 'To try it on your next weddings.' },
+  { name: 'Starter', storage: '100 GB', price: '₹2,499', pitch: 'To try it on your next events.' },
   { name: 'Studio', storage: '250 GB', price: '₹4,999', pitch: 'For studios shooting every month.', popular: true },
-  { name: 'Pro', storage: '500 GB', price: '₹8,999', pitch: 'For busy wedding seasons.' },
+  { name: 'Pro', storage: '500 GB', price: '₹8,999', pitch: 'For busy seasons.' },
   { name: 'Max', storage: '1 TB', price: '₹14,999', pitch: 'For large teams.' },
 ];
 const PLAN_ITEMS = ['No limit on events or chapters', 'AI face search for guests', 'Your logo, name and colours'];
 
 const FAQ = [
+  ['Is it only for weddings?', 'No. Use it for birthdays, baby showers, corporate events, school and college functions, or any event. You choose the type, and name the chapters yourself.'],
   ['Can I try it first?', 'Yes. Register your studio with your email and start with 5 GB of free storage. To buy a plan, message us on WhatsApp.'],
   ['How is storage counted?', 'We count the size of the JPEG, PNG or WebP photos you upload. Split your storage between events and chapters as you like. Deleting photos frees space.'],
   ['Do you keep my original photos?', 'No. Mad Album is for viewing and sharing, not backup. It keeps a copy of each photo sized for phones and screens (up to 1920 pixels). Please keep your originals.'],
@@ -89,7 +90,7 @@ function PhotoStrip() {
   return (
     <section className={found >= 3 ? 'py-20' : 'hidden'}>
       <div className="mx-auto max-w-6xl px-5">
-        <SectionTitle eyebrow="Every function" title="Haldi to reception, beautifully delivered" text="Every chapter of the wedding in one album, in the studio's own look." />
+        <SectionTitle eyebrow="Every function" title="Haldi to reception, beautifully delivered" text="Every part of the event in one album, in the studio's own look." />
         <div className="mt-12 grid grid-flow-dense grid-cols-2 auto-rows-[130px] gap-3 sm:auto-rows-[170px] md:grid-cols-4">
           {GALLERY.map((src) => (
             <div key={src} className={`overflow-hidden rounded-2xl bg-lp-stone ${!shape[src] ? 'hidden' : shape[src] === 'tall' ? 'row-span-2' : ''}`}>
@@ -193,7 +194,7 @@ export default function LandingPage() {
   const [theme, setTheme] = useState(THEME_PRESETS[1]);
   const [open, setOpen] = useState(0);
   const [menu, setMenu] = useState(false);
-  useEffect(() => { document.title = 'Mad Album | Branded wedding albums for photo studios'; }, []);
+  useEffect(() => { document.title = 'Mad Album | Branded event albums for photo studios'; }, []);
 
   const nav = [['How it works', '#how'], ['Features', '#features'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Contact', '#contact']];
 
@@ -228,12 +229,12 @@ export default function LandingPage() {
         <div className="absolute -top-40 left-1/2 h-[36rem] w-[70rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-lp-stone via-[#f3e6e3] to-lp-warm blur-3xl" />
         <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-14 md:pt-20">
           <Reveal className="mx-auto max-w-3xl text-center">
-            <Eyebrow>For wedding photo studios</Eyebrow>
+            <Eyebrow>For photo studios</Eyebrow>
             <h1 className="mt-5 font-garamond text-[2.9rem] font-normal leading-[1.04] tracking-[-0.01em] md:text-[4.4rem]">
               Every guest finds their photos with <span className="italic text-lp-wine">one selfie</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-lp-ink/65">
-              Mad Album turns each wedding into an online album in your studio's name, logo and colours. Share one link; guests take a selfie and download every photo they're in.
+              Mad Album turns every wedding, birthday, corporate or school event into an online album in your studio's name, logo and colours. Share one link; guests take a selfie and download every photo they're in.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href="/register" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
@@ -284,7 +285,7 @@ export default function LandingPage() {
       {/* Features */}
       <section id="features" className="scroll-mt-20 py-20">
         <div className="mx-auto max-w-6xl px-5">
-          <SectionTitle eyebrow="Features" title="Everything a wedding album needs" />
+          <SectionTitle eyebrow="Features" title="Everything an event album needs" />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => (
               <Reveal key={f.title} delay={(i % 3) * 100} className="group rounded-2xl border border-lp-line bg-white p-6 transition duration-300 hover:-translate-y-0.5 hover:border-lp-wine/25 hover:shadow-soft-lg">
@@ -408,7 +409,7 @@ export default function LandingPage() {
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-lp-wine/30 blur-3xl" />
           <div className="relative grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
-              <h2 className="font-garamond text-[2.3rem] font-normal leading-tight md:text-[2.9rem]">See Mad Album on one of your weddings</h2>
+              <h2 className="font-garamond text-[2.3rem] font-normal leading-tight md:text-[2.9rem]">See Mad Album on one of your events</h2>
               <p className="mt-4 max-w-lg text-white/65">Send us a message and we'll set up your studio account and walk you through your first album.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold hover:bg-lp-wine2">
@@ -438,7 +439,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 md:flex-row md:items-start md:justify-between">
           <div>
             <MadAlbumLogo light className="h-7" />
-            <p className="mt-3 max-w-xs text-sm text-white/50">Branded wedding albums with selfie search, for photo studios.</p>
+            <p className="mt-3 max-w-xs text-sm text-white/50">Branded event albums with selfie search, for photo studios.</p>
           </div>
           <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-4">
             <div className="space-y-2.5">

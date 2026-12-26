@@ -685,16 +685,7 @@ async def get_event_folders(
     )
     photos = photos_res.scalars().all()
 
-    DEFAULT_FOLDERS = [
-        "Haldi",
-        "Mehendi",
-        "Sangeet",
-        "Shaadi",
-        "Reception",
-        "Pre-Wedding",
-        "Cocktail",
-        "Other",
-    ]
+    DEFAULT_FOLDERS = ["Highlights", "Other"]  # for an event without chapters
 
     STANDARD_FOLDERS = event.categories or DEFAULT_FOLDERS
     folders_map = {f: {"name": f, "count": 0, "cover_url": None, "photos": []} for f in STANDARD_FOLDERS}
