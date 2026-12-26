@@ -122,6 +122,8 @@ function Toast({ message, onDismiss }) {
 }
 
 function SideBar({ page, setPage, activeEvent, reviewCount }) {
+  const activeCover = coverThumb(activeEvent?.cover_url) || backdropFor(STUDIO.backdrops?.portrait, activeEvent?.id);
+
   return (
     <aside className="desktop-sidebar fixed inset-y-0 left-0 z-20 flex w-[244px] flex-col border-r border-[#e6e2de] bg-porcelain px-4 py-6">
       <Logo />
@@ -145,11 +147,8 @@ function SideBar({ page, setPage, activeEvent, reviewCount }) {
       </nav>
 
       <div className="relative mt-auto overflow-hidden rounded-2xl bg-ink text-white">
-        <img
-          src={coverThumb(activeEvent?.cover_url) || backdropFor(STUDIO.backdrops?.portrait, activeEvent?.id)}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[50%_30%]"
-        />
+        {/* No cover yet: the plain dark card, not a broken picture */}
+        {activeCover && <img key={activeCover} src={activeCover} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/10" />
         <div className="relative px-4 pb-4 pt-24">
           <p className="text-[11px] text-blush">Active event</p>
@@ -231,7 +230,9 @@ function EventRow({ event, isActive, onSelect, onOpenQr, onUpload, onDelete, com
   return (
     <div className={`flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:px-5 transition ${isActive ? 'bg-[#faf4ec]' : 'hover:bg-[#fcfaf8]'}`}>
       <button onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-4 text-left">
-        <img src={eventThumb(event)} alt="" className="h-14 w-20 shrink-0 rounded-xl object-cover bg-blush" />
+        {eventThumb(event)
+          ? <img src={eventThumb(event)} alt="" className="h-14 w-20 shrink-0 rounded-xl object-cover bg-blush" />
+          : <span aria-hidden="true" className="grid h-14 w-20 shrink-0 place-items-center rounded-xl bg-blush text-[#8c8681]"><ImagePlus size={18} /></span>}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <p className="truncate font-semibold text-ink">{event.name}</p>
