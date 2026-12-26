@@ -65,6 +65,7 @@ export const eventsAPI = {
   delete: (id) => api.delete(`/api/events/${id}`),
   update: (id, data) => api.patch(`/api/events/${id}`, data),
   photos: (id) => api.get(`/api/events/${id}/photos`),
+  quota: (id) => api.get(`/api/events/${id}/quota`),
   processFaces: (id) => api.post(`/api/events/${id}/process-faces`),
   faceStatus: (id) => api.get(`/api/events/${id}/face-status`),
   driveImport: (id, link, chapter) => api.post(`/api/events/${id}/drive-import`, { link, chapter }),
@@ -167,5 +168,7 @@ export const platformAPI = {
   studios: () => api.get('/api/platform/studios'),
   createStudio: (data) => api.post('/api/platform/studios', data),
   updateStudio: (id, data) => api.patch(`/api/platform/studios/${id}`, data),
+  events: (id) => api.get(`/api/platform/studios/${id}/events`),
+  setPhotoLimit: (eventId, photo_limit) => api.patch(`/api/platform/events/${eventId}`, { photo_limit }),
   resetPassword: (id) => api.post(`/api/platform/studios/${id}/reset-password`),
 };

@@ -6,7 +6,7 @@ This module provides endpoints for creating and managing wedding events.
 
 import logging
 from datetime import date
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,7 @@ from app.api.deps import StudioContext, require_studio, owned_event
 from app.models.event import Event
 from app.models.face_embedding import FaceEmbedding
 from app.exceptions import EventNotFoundError
+from app.services.photo_quota import chapter_counts, clean_chapter_limits, event_quota, rename_limits, top_chapter
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,8 @@ class EventUpdate(BaseModel):
     venue: Optional[str] = Field(None, max_length=255)
     cover_url: Optional[str] = Field(None, max_length=1024)
     categories: Optional[List[str]] = None
+    # {main chapter: photos}; null or a missing chapter means no limit of its own
+    chapter_limits: Optional[Dict[str, Optional[int]]] = None
 
 
 class CategoryRename(BaseModel):
@@ -76,6 +79,8 @@ def serialize_event(event: Event, photo_count: int = 0) -> dict:
         "cover_url": event.cover_url,
         "categories": event.categories or [],
         "photo_count": photo_count,
+        "photo_limit": event.photo_limit,
+        "chapter_limits": event.chapter_limits or {},
     }
 
 
@@ -169,6 +174,7 @@ async def create_event(
             "share_slug": event.share_slug,
             "venue": event.venue,
             "categories": event.categories or [],
+            "photo_limit": event.photo_limit,
         }
     }
 
@@ -298,6 +304,15 @@ async def update_event(
         event.cover_url = fields["cover_url"] or None
     if "categories" in fields:
         event.categories = clean_categories(fields["categories"])
+        # A chapter that is gone takes its photo limit with it
+        kept = {top_chapter(c) for c in event.categories}
+        event.chapter_limits = {k: v for k, v in (event.chapter_limits or {}).items() if k in kept} or None
+    if "chapter_limits" in fields:
+        try:
+            event.chapter_limits = clean_chapter_limits(
+                event, fields["chapter_limits"] or {}, await chapter_counts(db, event_id)) or None
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
 
     await db.commit()
     await db.refresh(event)
@@ -310,6 +325,20 @@ async def update_event(
     )).scalar_one()
 
     return {"success": True, "message": "Event updated", "data": serialize_event(event, count)}
+
+
+@router.get(
+    "/{event_id}/quota",
+    status_code=status.HTTP_200_OK,
+    summary="Photo counter: used and left, for the event and each chapter",
+)
+async def get_event_quota(
+    event_id: int,
+    db: AsyncSession = Depends(get_db),
+    ctx: StudioContext = Depends(require_studio)
+):
+    event = await owned_event(db, event_id, ctx)
+    return {"success": True, "data": await event_quota(db, event)}
 
 
 @router.get(
@@ -394,6 +423,9 @@ async def rename_category(
             meta["category"] = new
             p.photo_metadata = meta  # reassign so SQLAlchemy sees the JSON change
             moved += 1
+
+    dst_exists = dst != src and dst in {top_chapter(c) for c in event.categories or []}
+    event.chapter_limits = rename_limits(event.chapter_limits, src, dst, dst_exists)
 
     cats = []
     for c in list(event.categories or []):

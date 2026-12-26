@@ -106,7 +106,56 @@ function AddStudio({ onClose, onCreated }) {
   );
 }
 
+// Each event's photos and allowance; add photos here once a studio has paid.
+function StudioEvents({ studio, onClose }) {
+  const [events, setEvents] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    platformAPI.events(studio.studio_id).then((r) => setEvents(r.data.data)).catch((e) => setError(errorText(e)));
+  }, [studio.studio_id]);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async (event, limit) => {
+    setError('');
+    try { await platformAPI.setPhotoLimit(event.event_id, limit); load(); } catch (e) { setError(errorText(e)); }
+  };
+  const edit = (event) => {
+    const v = window.prompt(`Photos for ${event.name} (0 = no limit):`, String(event.photo_limit));
+    if (v === null) return;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0) { setError('Enter a whole number of photos.'); return; }
+    save(event, n);
+  };
+  const n = (x) => x.toLocaleString('en-IN');
+
+  return (
+    <Modal title={`${studio.name}: photos per event`} onClose={onClose}>
+      {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {events === null && !error && <p className="text-sm text-mt-ink/50">Loading…</p>}
+      {events?.length === 0 && <p className="text-sm text-mt-ink/60">This studio has no events yet.</p>}
+      <ul className="max-h-[60vh] divide-y divide-mt-ink/10 overflow-y-auto">
+        {events?.map((e) => (
+          <li key={e.event_id} className="flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-mt-navy">{e.name}</p>
+              <button onClick={() => edit(e)} title="Change the number of photos" className="mt-0.5 text-xs tabular-nums text-mt-ink/60 hover:text-mt-blue">
+                {n(e.photos)} of {e.photo_limit ? n(e.photo_limit) : 'no limit'}
+              </button>
+            </div>
+            {e.photo_limit > 0 && (
+              <button onClick={() => save(e, e.photo_limit + 5000)} className="shrink-0 rounded-lg border border-mt-ink/15 px-2.5 py-1.5 text-xs font-bold text-mt-navy hover:bg-mt-mist">
+                Add 5,000
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
 function StudioRow({ s, onChanged, onCredentials }) {
+  const [showEvents, setShowEvents] = useState(false);
   const [busy, setBusy] = useState(false);
   const usedPct = s.storage_limit_mb ? Math.min(100, Math.round((s.usage.bytes / (s.storage_limit_mb * 1024 * 1024)) * 100)) : 0;
   const login = s.logins[0];
@@ -159,7 +208,7 @@ function StudioRow({ s, onChanged, onCredentials }) {
         <p className="mt-0.5">{login?.last_login_at ? `Last in ${new Date(login.last_login_at).toLocaleDateString('en-IN')}` : 'Never signed in'}</p>
       </td>
       <td className="px-3 py-4 text-xs text-mt-ink/70">
-        <p><b className="text-mt-navy">{s.usage.events}</b> events · <b className="text-mt-navy">{s.usage.photos.toLocaleString('en-IN')}</b> photos</p>
+        <p><button onClick={() => setShowEvents(true)} title="Photos per event" className="underline decoration-mt-ink/25 underline-offset-2 hover:text-mt-blue"><b className="text-mt-navy">{s.usage.events}</b> events</button> · <b className="text-mt-navy">{s.usage.photos.toLocaleString('en-IN')}</b> photos</p>
         <div className="mt-2 h-1.5 w-36 overflow-hidden rounded-full bg-mt-mist">
           <div className={`h-full rounded-full ${usedPct > 90 ? 'bg-red-500' : 'bg-mt-blue'}`} style={{ width: `${usedPct}%` }} />
         </div>
@@ -180,6 +229,7 @@ function StudioRow({ s, onChanged, onCredentials }) {
             {s.status === 'active' ? <Pause size={15} /> : <Play size={15} />}
           </button>
         </div>
+        {showEvents && <StudioEvents studio={s} onClose={() => setShowEvents(false)} />}
       </td>
     </tr>
   );

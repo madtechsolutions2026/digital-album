@@ -113,6 +113,23 @@ class Event(Base):
         comment="Ordered chapter names for this event",
     )
 
+    # Photos this event may hold in all chapters together (0 = no limit)
+    photo_limit: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=5000,
+        server_default="5000",
+        comment="Photos included with this event",
+    )
+
+    # The studio's own split, {main chapter: photos}. A chapter that isn't
+    # listed shares what the event has left. See app/services/photo_quota.py.
+    chapter_limits: Mapped[Optional[dict]] = mapped_column(
+        JSON,
+        nullable=True,
+        comment="Optional photo limit per main chapter",
+    )
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

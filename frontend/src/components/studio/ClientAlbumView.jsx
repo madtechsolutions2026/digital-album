@@ -5,7 +5,8 @@ import ChapterManager from './ChapterManager';
 import PhotoManager from './PhotoManager';
 import CoverEditor from './CoverEditor';
 import FaceScanCard from './FaceScanCard';
-import { eventsAPI, adminPhotosAPI } from '../../lib/api';
+import PhotoCounter from './PhotoCounter';
+import { eventsAPI, adminPhotosAPI, errorText } from '../../lib/api';
 import { STUDIO } from '../../config/studio';
 
 // Studio-side control of the client album at /e/<share_slug>:
@@ -18,6 +19,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [venue, setVenue] = useState('');
+  const [quota, setQuota] = useState(null);
 
   const load = useCallback(async () => {
     if (!eventId) return;
@@ -28,6 +30,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
       setEvent(ev.data.data);
       setVenue(ev.data.data.venue || '');
       setPhotos(ph.data.data.photos || []);
+      setQuota((await eventsAPI.quota(eventId)).data.data);
     } catch (err) {
       setError(
         err.response?.status === 404
@@ -48,7 +51,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
       await fn();
       if (done) onShowToast?.(done);
     } catch (err) {
-      setError(err.response?.data?.message || 'That change did not save. Check the backend is running and try again.');
+      setError(err.response?.data?.message || errorText(err, 'That change did not save. Check the backend is running and try again.'));
     } finally {
       setBusy(false);
     }
@@ -59,10 +62,12 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
       const res = await eventsAPI.update(eventId, data);
       setEvent(res.data.data);
       onEventUpdated?.(res.data.data);
+      if (data.categories) setQuota((await eventsAPI.quota(eventId)).data.data);
     }, done);
 
   const reloadAll = async () => {
-    const [ev, ph] = await Promise.all([eventsAPI.getById(eventId), eventsAPI.photos(eventId)]);
+    const [ev, ph, q] = await Promise.all([eventsAPI.getById(eventId), eventsAPI.photos(eventId), eventsAPI.quota(eventId)]);
+    setQuota(q.data.data);
     setEvent(ev.data.data);
     setPhotos(ph.data.data.photos || []);
     onEventUpdated?.(ev.data.data);
@@ -111,6 +116,8 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
               This event has no client link yet. Run <code>alembic upgrade head</code> on the backend to create one.
             </p>
           )}
+
+          <PhotoCounter key={eventId} eventId={eventId} quota={quota} onChange={setQuota} onShowToast={onShowToast} disabled={busy} />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start [&>*]:min-w-0">
             <ChapterManager

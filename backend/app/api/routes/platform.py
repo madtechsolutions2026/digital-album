@@ -12,11 +12,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import noload
 
 from app.api.deps import require_owner
 from app.database import get_db
+from app.models.event import Event
+from app.models.photo import Photo
 from app.models.studio import Studio, StudioUser
 from app.services.auth import hash_password
+from app.services.cache import events_list_cache
 from app.services.sessions import valid_slug
 from app.services.studio_usage import usage_by_studio
 
@@ -68,6 +72,10 @@ class StudioUpdate(BaseModel):
         if v is not None and v not in ("active", "paused"):
             raise ValueError("status must be active or paused")
         return v
+
+
+class EventLimit(BaseModel):
+    photo_limit: int = Field(..., ge=0, le=1_000_000)  # 0 = no limit
 
 
 async def _studio_row(db: AsyncSession, s: Studio, usage: dict) -> dict:
@@ -126,6 +134,34 @@ async def update_studio(studio_id: int, body: StudioUpdate, db: AsyncSession = D
             setattr(studio, field, val)
     await db.commit()
     return {"success": True, "data": await _studio_row(db, studio, await usage_by_studio(db, studio_id))}
+
+
+@router.get("/studios/{studio_id}/events")
+async def studio_events(studio_id: int, db: AsyncSession = Depends(get_db)):
+    """Each event's photo count and allowance, to add photos a studio has paid for."""
+    rows = (await db.execute(
+        select(Event.event_id, Event.name, Event.event_date, Event.photo_limit, func.count(Photo.photo_id))
+        .outerjoin(Photo, Photo.event_id == Event.event_id)
+        .where(Event.studio_id == studio_id).group_by(Event.event_id).order_by(Event.created_at.desc())
+    )).all()
+    return {"success": True, "data": [
+        {"event_id": i, "name": n, "event_date": d.date().isoformat() if d else None, "photo_limit": lim, "photos": c}
+        for i, n, d, lim, c in rows]}
+
+
+@router.patch("/events/{event_id}")
+async def set_event_photo_limit(event_id: int, body: EventLimit, db: AsyncSession = Depends(get_db)):
+    event = (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id == event_id))).scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    planned = sum((event.chapter_limits or {}).values())
+    if body.photo_limit and body.photo_limit < planned:
+        raise HTTPException(status_code=400, detail=f"The studio has split {planned:,} photos between its chapters. "
+                                                    "Ask them to lower those limits first.")
+    event.photo_limit = body.photo_limit
+    await db.commit()
+    events_list_cache.invalidate(f"studio:{event.studio_id}")
+    return {"success": True, "data": {"event_id": event_id, "photo_limit": event.photo_limit}}
 
 
 @router.post("/studios/{studio_id}/reset-password")

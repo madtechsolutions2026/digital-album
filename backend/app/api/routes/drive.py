@@ -27,6 +27,7 @@ from app.services.drive_import import (
     MAX_DOWNLOAD_BYTES, DriveClient, DriveImportError, build_plan, parse_folder_id, ready_to_store, to_webp, webp_name,
 )
 from app.services.job_store import job_store
+from app.services.photo_quota import chapter_counts, event_quota, far_from_limit, full_message, places_for
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/events", tags=["drive-import"])
@@ -104,6 +105,7 @@ async def start_drive_import(
             "total": plan.total,
             "chapters": [{"name": k, "count": len(v)} for k, v in plan.chapters.items()],
             "skipped_other": plan.skipped_other,
+            "quota": await event_quota(db, event),
         },
     }
 
@@ -131,7 +133,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
     from app.services.cache import event_photos_cache, events_list_cache
     from app.services.studio_usage import studio_usage
 
-    prog = {"done": 0, "total": plan.total, "added": 0, "skipped": 0, "failed": 0, "current": "",
+    prog = {"done": 0, "total": plan.total, "added": 0, "skipped": 0, "failed": 0, "over_limit": 0, "current": "",
             "fast": 0, "full": 0, "started": time.time()}
     job_store.update(job_id, status="processing", progress=dict(prog))
     try:
@@ -189,6 +191,8 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
             cpu = asyncio.Semaphore(max(1, min(4, os.cpu_count() or 1)))
             big = asyncio.Semaphore(FULL_DOWNLOADS)
             save_lock = asyncio.Lock()
+            full_chapters = {}  # chapter -> why nothing more fits
+            unchecked = {"chapter": None, "n": 0}  # photos that may go in before counting again
             state = {"used": used, "full": False, "next": 0, "unsaved": 0, "last_commit": time.monotonic()}
 
             async def worker():
@@ -198,6 +202,11 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                     chapter, f = queue[state["next"]]
                     state["next"] += 1
                     name = webp_name(f.name)
+                    if chapter in full_chapters:  # don't download what can't be kept
+                        prog["over_limit"] += 1
+                        prog["done"] += 1
+                        job_store.update(job_id, progress=dict(prog))
+                        continue
                     prog["current"] = f"{chapter}: {f.name}"
                     try:
                         raw = await client.preview_1920(f)
@@ -219,6 +228,18 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                             if limit and state["used"] + len(data) > limit:
                                 state["full"] = True
                                 return
+                            if unchecked["chapter"] == chapter and unchecked["n"] > 0:
+                                unchecked["n"] -= 1
+                            elif await far_from_limit(db, event, chapter):
+                                unchecked.update(chapter=chapter, n=100)
+                            elif not await places_for(db, event, chapter, 1):
+                                full_chapters[chapter] = full_message(event, await chapter_counts(db, event_id), chapter)
+                                await db.commit()  # lets waiting uploads go on
+                                state["unsaved"] = 0
+                                prog["over_limit"] += 1
+                                prog["done"] += 1
+                                job_store.update(job_id, progress=dict(prog))
+                                continue
                             # A savepoint per photo; the real commit every 25 photos or 3 seconds
                             async with db.begin_nested():
                                 await service.upload_photo(file_content=data, filename=name, event_id=event_id,
@@ -253,6 +274,8 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
         events_list_cache.invalidate(f"studio:{studio_id}")
         event_photos_cache.invalidate(str(event_id))
         prog["current"] = ""
+        if full_chapters:
+            prog["limit_message"] = " ".join(dict.fromkeys(full_chapters.values()))
         job_store.update(job_id, status="completed", progress=dict(prog), result=dict(prog))
 
         # One background scan finds faces in everything new, for Find me

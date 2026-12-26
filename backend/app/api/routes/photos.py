@@ -28,6 +28,7 @@ from app.services import (
 from app.repositories import PhotoRepository
 from app.exceptions import ValidationError
 from app.services.auth import verify_gallery_access
+from app.services.photo_quota import chapter_counts, event_quota, full_message, places_for, top_chapter
 
 
 logger = logging.getLogger(__name__)
@@ -176,7 +177,7 @@ async def upload_photo(
     )
 
     # Only into this studio's own events, and within its storage allowance
-    await owned_event(db, event_id, ctx)
+    event = await owned_event(db, event_id, ctx)
     limit_mb = ctx.studio.storage_limit_mb or 0
     if limit_mb:
         from app.services.studio_usage import studio_usage
@@ -202,6 +203,10 @@ async def upload_photo(
     # Read file content
     file_content = await file.read()
     
+    # Within the event's photos, and the chapter's own limit if it has one
+    if not await places_for(db, event, category.strip() if category else None, 1):
+        raise HTTPException(status_code=413, detail=full_message(event, await chapter_counts(db, event_id), category))
+
     # Upload and process photo
     result = await photo_service.upload_photo(
         file_content=file_content,
@@ -265,7 +270,7 @@ async def upload_photo_batch(
     single uploads with skip_face_detection. Each photo succeeds or fails on its own."""
     if len(files) > 25:
         raise HTTPException(status_code=400, detail="Send at most 25 photos per request.")
-    await owned_event(db, event_id, ctx)
+    event = await owned_event(db, event_id, ctx)
 
     limit_mb = ctx.studio.storage_limit_mb or 0
     if limit_mb:
@@ -296,6 +301,10 @@ async def upload_photo_batch(
     )
     existing = {r[0] for r in rows}
 
+    # Photos beyond the event's (or this chapter's) limit are left out, the rest go in
+    places = await places_for(db, event, cat, len(set(names) - existing))
+    limit_note = None
+
     results = []
     for f in files:
         name = f.filename or "unknown"
@@ -306,11 +315,16 @@ async def upload_photo_batch(
         if f.content_type not in ("image/jpeg", "image/png", "image/webp"):
             results.append({"filename": name, "ok": False, "error": "Unsupported file type"})
             continue
+        if places <= 0:
+            limit_note = limit_note or full_message(event, await chapter_counts(db, event_id), cat)
+            results.append({"filename": name, "ok": False, "over_limit": True, "error": limit_note})
+            continue
         try:
             content = await f.read()
             async with db.begin_nested():
                 r = await photo_service.upload_photo(file_content=content, filename=name, event_id=event_id,
                                                      skip_face_detection=True, category=cat)
+            places -= 1
             results.append({"filename": name, "ok": True, "photo_id": r.photo_id, "file_path": r.file_path,
                             "_content": content if has_guests else None})
         except Exception as e:
@@ -330,7 +344,8 @@ async def upload_photo_batch(
     events_list_cache.invalidate(f"studio:{ctx.studio_id}")
     event_photos_cache.invalidate(str(event_id))
     ok = sum(1 for r in results if r["ok"] and not r.get("skipped"))
-    return {"success": True, "message": f"{ok} of {len(files)} photos uploaded", "data": {"results": results}}
+    return {"success": True, "message": f"{ok} of {len(files)} photos uploaded",
+            "data": {"results": results, "limit_message": limit_note, "quota": await event_quota(db, event)}}
 
 
 @router.post(
@@ -575,6 +590,21 @@ async def bulk_set_category(body: BulkCategoryUpdate, db: AsyncSession = Depends
 
     category = (body.category or '').strip() or None
     photos = (await db.execute(select(Photo).options(noload(Photo.face_embeddings), noload(Photo.event)).join(Event, Event.event_id == Photo.event_id).where(Photo.photo_id.in_(body.photo_ids), Event.studio_id == ctx.studio_id))).scalars().all()
+
+    # The chapter must have places for the photos that aren't in it yet
+    if category:
+        coming: dict = {}
+        for p in photos:
+            if top_chapter((p.photo_metadata or {}).get("category")) != top_chapter(category):
+                coming[p.event_id] = coming.get(p.event_id, 0) + 1
+        for ev in (await db.execute(select(Event).options(noload(Event.photos)).where(Event.event_id.in_(coming)))).scalars().all():
+            n = coming[ev.event_id]
+            if await places_for(db, ev, category, n, moving=True) < n:
+                cap = ev.chapter_limits[top_chapter(category)]
+                left = max(0, cap - (await chapter_counts(db, ev.event_id)).get(top_chapter(category), 0))
+                raise HTTPException(status_code=409, detail=(
+                    f"{top_chapter(category)} has room for {left:,} more photos (limit {cap:,}), and you chose {n:,}. "
+                    "Raise its limit in the photo counter, or move fewer."))
 
     event_ids = set()
     for p in photos:

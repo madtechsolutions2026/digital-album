@@ -16,6 +16,8 @@ import ShareCard from './components/studio/ShareCard';
 import StudioLogo from './components/ui/StudioLogo';
 import { STUDIO } from './config/studio';
 import CreateEventFlow from './components/studio/CreateEventFlow';
+import PhotoCounter from './components/studio/PhotoCounter';
+import { topOf } from './lib/album';
 
 const NAV_ITEMS = [
   { id: 'Overview', label: 'Overview', icon: LayoutDashboard },
@@ -56,6 +58,7 @@ function fromServerEvent(e, extra = {}) {
     cover_url: e.cover_url || null,
     status: 'In progress',
     photosCount: e.photo_count || 0,
+    photoLimit: e.photo_limit ?? 0,
     guestsCount: 0,
     ...extra,
   };
@@ -237,7 +240,7 @@ function EventRow({ event, isActive, onSelect, onOpenQr, onUpload, onDelete, com
       </button>
 
       <div className="flex items-center gap-5 text-xs text-[#6d6863] sm:w-auto">
-        <span><b className="text-ink">{event.photosCount || 0}</b> photos</span>
+        <span className="tabular-nums"><b className="text-ink">{(event.photosCount || 0).toLocaleString('en-IN')}</b>{event.photoLimit ? ` of ${event.photoLimit.toLocaleString('en-IN')}` : ''} photos</span>
         <span><b className="text-ink">{chapters}</b> chapters</span>
         {!compact && event.access_code && (
           <span className="hidden items-center gap-1.5 font-mono md:flex">
@@ -546,9 +549,24 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
       .finally(() => setIsLoadingFolders(false));
   }, [eventId]);
 
+  // Photo counter: used and left, for the event and each chapter
+  const [quota, setQuota] = useState(null);
+  const loadQuota = useCallback(() => {
+    if (!eventId) return;
+    eventsAPI.quota(eventId).then((res) => setQuota(res.data.data)).catch((err) => console.debug('Counter note', err));
+  }, [eventId]);
+  const chapterQuota = quota?.chapters.find((c) => c.name === topOf(category));
+  const placesLeft = [quota?.left, chapterQuota?.left].filter((n) => n != null);
+  const room = placesLeft.length ? Math.min(...placesLeft) : null; // null = no limit
+
+  useEffect(() => {
+    setQuota(null);
+  }, [eventId]);
+
   useEffect(() => {
     loadFolders();
-  }, [loadFolders]);
+    loadQuota();
+  }, [loadFolders, loadQuota, activeEvent?.categories]);
 
   // This view stays mounted across pages, so follow event / chapter changes
   // made elsewhere (e.g. "Upload" on the Events page) - but never mid-upload.
@@ -613,6 +631,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     const total = files.length;
     let completed = 0;
     let failed = 0;
+    let overLimit = 0;
+    let limitMessage = '';
     const uploadedPhotoObjects = [];
     // Photos go up 20 per request with 20 requests in flight (400 photos), while the next
     // ones are already being shrunk to WebP on this computer. The server skips
@@ -651,7 +671,12 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           formData.append('event_id', eventId);
           formData.append('category', category);
           const res = await photosAPI.uploadBatch(formData);
+          const q = res.data?.data?.quota;
+          // Requests finish out of order; the counter only ever moves up during an upload
+          if (q) setQuota((cur) => (cur && cur.used > q.used ? cur : q));
+          if (res.data?.data?.limit_message) limitMessage = res.data.data.limit_message;
           for (const r of res.data?.data?.results || []) {
+            if (r.over_limit) { overLimit++; continue; }
             if (!r.ok) { failed++; continue; }
             if (r.skipped) continue;
             uploadedPhotoObjects.push({
@@ -674,7 +699,9 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     const runner = async () => {
       while (nextBatch < batches.length) {
         const group = batches[nextBatch++];
-        await sendBatch(group);
+        // The chapter or event is full: nothing more would fit
+        if (limitMessage) overLimit += group.length;
+        else await sendBatch(group);
         completed += group.length;
         setUploadProgress(Math.max(1, Math.round((completed / total) * 100)));
       }
@@ -686,6 +713,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     setSelectedFiles([]);
     setCurrentFileName('');
     loadFolders();
+    loadQuota();
     if (uploadedPhotoObjects.length) {
       onUploadComplete(uploadedPhotoObjects, category);
       // One background job scans faces for everything new, for Find me
@@ -694,7 +722,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     const parts = [`${uploadedPhotoObjects.length} photo${uploadedPhotoObjects.length === 1 ? '' : 's'} added to ${category}`];
     if (skipped) parts.push(`${skipped} already there`);
     if (failed) parts.push(`${failed} failed - choose the same files again to retry`);
-    onShowToast(parts.join(', ') + '. Faces are being scanned in the background for Find me.');
+    if (overLimit) parts.push(`${overLimit} left out`);
+    onShowToast(parts.join(', ') + '. ' + (limitMessage || (uploadedPhotoObjects.length ? 'Faces are being scanned in the background for Find me.' : '')));
   };
 
   // Google Drive folder import: the server copies the photos, so the studio
@@ -728,6 +757,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
         const res = await jobsAPI.status(driveJob.id);
         const j = res.data || {};
         setDriveJob((cur) => cur && { ...cur, status: j.status, progress: j.progress || cur.progress, error: j.error });
+        loadQuota();
         if (j.progress?.done && j.progress.done % 25 === 0) loadFolders();
         if (j.status === 'cancelled') loadFolders();
         if (j.status === 'completed') {
@@ -736,7 +766,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           const parts = [`${p.added || 0} photos imported from Google Drive`];
           if (p.skipped) parts.push(`${p.skipped} already there`);
           if (p.failed) parts.push(`${p.failed} could not be read`);
-          onShowToast(parts.join(', ') + '. Faces are being scanned in the background for Find me.');
+          if (p.over_limit) parts.push(`${p.over_limit} left out`);
+          onShowToast(parts.join(', ') + '. ' + (p.limit_message || 'Faces are being scanned in the background for Find me.'));
         }
       } catch (err) {
         console.debug('Drive import status note', err);
@@ -777,6 +808,8 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
 
       {activeEvent ? (
         <div className="space-y-6">
+          <PhotoCounter key={eventId} eventId={eventId} quota={quota} onChange={setQuota} onShowToast={onShowToast} disabled={isUploading} />
+
           {/* 1. Ceremony Folders Navigation & Status */}
           <section className="soft-card rounded-3xl p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -923,6 +956,13 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                     <p className="text-xs text-[#8d8985]">
                       Ready to dump into <b>{category}</b> folder for event <b>{activeEvent.name}</b>.
                     </p>
+                    {!isUploading && room != null && selectedFiles.length > room && (
+                      <p className="mt-1.5 text-xs font-semibold text-rose-700">
+                        {room === 0
+                          ? `${chapterQuota?.left === 0 ? topOf(category) : 'This event'} is full, so new photos won't be added.`
+                          : `Only ${room.toLocaleString('en-IN')} more fit in ${chapterQuota?.left === room ? topOf(category) : 'this event'}. Photos already uploaded don't count again.`}
+                      </p>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -1036,7 +1076,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                         <div className="h-full rounded-full bg-[#5a4637] transition-all duration-300" style={{ width: `${pct}%` }} />
                       </div>
                       <p className="mt-2 text-[11px] text-[#817b75]">
-                        {p.added || 0} added{p.skipped ? ` · ${p.skipped} already there` : ''}{p.failed ? ` · ${p.failed} could not be read` : ''}
+                        {p.added || 0} added{p.skipped ? ` · ${p.skipped} already there` : ''}{p.failed ? ` · ${p.failed} could not be read` : ''}{p.over_limit ? ` · ${p.over_limit} left out (limit reached)` : ''}
                         {(() => {
                           const copied = (p.added || 0) + (p.failed || 0);
                           const secs = p.started ? Date.now() / 1000 - p.started : 0;
@@ -1049,6 +1089,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                             + ` · ${p.fast || 0} fast copies, ${p.full || 0} full downloads`;
                         })()}
                       </p>
+                      {p.limit_message && <p className="mt-1 text-xs font-semibold text-rose-700">{p.limit_message}</p>}
                       {driveJob.status === 'cancelled' && (
                         <p className="mt-1 text-xs font-semibold text-[#665f58]">
                           Import stopped. Photos already copied stay in the album; paste the same link again to continue.
