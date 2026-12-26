@@ -6,6 +6,7 @@ import {
 import MadAlbumLogo from '../components/brand/MadAlbumLogo';
 import ProductDemo from '../components/landing/ProductDemo';
 import { MAD_ALBUM, THEME_PRESETS } from '../config/studio';
+import { LEGAL_LINKS } from '../content/legal';
 
 // ---- Contact -------------------------------------------------------------
 const OWNER = 'Madhu Kunchala';
@@ -26,9 +27,9 @@ const FEATURES = [
   { icon: ScanFace, title: '"Find me" with a selfie', text: 'Guests skip scrolling through thousands of photos. One selfie, all their photos.' },
   { icon: Palette, title: 'Your brand on every album', text: 'Your studio name, logo, colours and contact buttons. Mad Album stays in the background.' },
   { icon: BookOpen, title: 'Albums in chapters', text: 'Clients browse the wedding like a story, function by function.' },
-  { icon: Download, title: 'Full-quality downloads', text: 'One photo, a chapter or the full album, straight to the phone.' },
+  { icon: Download, title: 'Easy downloads', text: 'One photo, a chapter or the full album, sized for phones and screens (up to 1920 pixels).' },
   { icon: QrCode, title: 'QR codes for the venue', text: 'Print the QR on a standee so guests open the album on the spot.' },
-  { icon: ShieldCheck, title: 'Private by default', text: 'Each album has its own link and password option. Only people you share it with get in.' },
+  { icon: ShieldCheck, title: 'Private links', text: 'Each album has its own link that is hard to guess. Anyone with the link can open the album, so you choose who gets it.' },
 ];
 
 const COMPARE = [
@@ -384,7 +385,7 @@ export default function LandingPage() {
             <span className="text-lp-ink/50">Prices plus GST as applicable.</span>
           </div>
           <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-lp-ink/50">
-            All plans include selfie search, your branding, chapters, full-quality downloads, QR codes and WhatsApp support.
+            All plans include selfie search, your branding, chapters, downloads, QR codes and WhatsApp support.
           </p>
         </div>
       </section>
@@ -447,7 +448,7 @@ export default function LandingPage() {
             <MadAlbumLogo light className="h-7" />
             <p className="mt-3 max-w-xs text-sm text-white/50">Branded wedding albums with selfie search, for photo studios.</p>
           </div>
-          <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-4">
             <div className="space-y-2.5">
               <p className="font-semibold">Product</p>
               {nav.slice(0, 4).map(([l, h]) => <a key={h} href={h} className="block text-white/55 hover:text-white">{l}</a>)}
@@ -461,6 +462,10 @@ export default function LandingPage() {
               <p className="font-semibold">Contact</p>
               <p className="text-white/55">{OWNER}</p>
               <a href={PHONE_TEL} className="block text-white/55 hover:text-white">{PHONE_DISPLAY}</a>
+            </div>
+            <div className="space-y-2.5">
+              <p className="font-semibold">Policies</p>
+              {LEGAL_LINKS.map(([l, h]) => <a key={h} href={h} className="block text-white/55 hover:text-white">{l}</a>)}
             </div>
           </div>
         </div>

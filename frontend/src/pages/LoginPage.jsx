@@ -91,6 +91,9 @@ export default function LoginPage() {
             <p className="mt-8 text-center text-xs text-mt-ink/50">
               New studio? Write to <a className="font-semibold text-mt-blue" href={`mailto:${MAD_ALBUM.email}?subject=Mad%20Album%20for%20my%20studio`}>{MAD_ALBUM.email}</a>
             </p>
+            <p className="mt-3 text-center text-xs text-mt-ink/50">
+              By signing in you agree to the <a className="underline" href="/terms">Terms</a> and <a className="underline" href="/privacy">Privacy policy</a>.
+            </p>
           </form>
         </div>
       </div>

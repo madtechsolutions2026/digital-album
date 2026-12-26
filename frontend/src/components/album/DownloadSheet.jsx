@@ -46,7 +46,7 @@ export default function DownloadSheet({ total, favCount, chapter, onDownload, on
             <X className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-sm text-album/60 mt-1.5">Full-resolution photos, saved as one ZIP file.</p>
+        <p className="text-sm text-album/60 mt-1.5">Photos up to 1920 pixels, saved as one ZIP file.</p>
 
         <div className="mt-5 space-y-2.5">
           {options.map(({ key, icon: Icon, title, text, disabled }) => (

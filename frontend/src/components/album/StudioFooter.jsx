@@ -97,6 +97,11 @@ export default function StudioFooter({ album }) {
             </a>
           )}
         </div>
+        <p className="mt-12 text-xs text-album/60">
+          <a href="/privacy" className="underline underline-offset-2">Privacy</a>{' · '}
+          <a href="/terms" className="underline underline-offset-2">Terms</a>{' · '}
+          <a href="/grievance" className="underline underline-offset-2">Report a photo</a>
+        </p>
       </div>
     </footer>
   );

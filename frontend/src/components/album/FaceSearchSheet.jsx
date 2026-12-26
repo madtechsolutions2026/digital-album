@@ -115,6 +115,13 @@ export default function FaceSearchSheet({ onClose, onSearch, searching, error })
           </div>
         )}
 
+        {!searching && (
+          <p className="mt-4 text-center text-xs text-album/60">
+            By choosing a photo, you agree that we match your face in this album. If you are under 18, ask a parent first.{' '}
+            <a href="/face-data" target="_blank" rel="noreferrer" className="underline underline-offset-2">Face data policy</a>
+          </p>
+        )}
+
         <input ref={cameraRef} type="file" accept="image/*" capture="user" className="hidden" onChange={pick} />
         <input ref={libraryRef} type="file" accept="image/*" className="hidden" onChange={pick} />
         <div className="h-3" />

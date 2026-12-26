@@ -880,6 +880,9 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                 <p className="text-xs text-[#8d8985]">
                   Uploading to chapter: <b className="text-kumkum">{category}</b>. Faces are scanned afterwards for Find me.
                 </p>
+                <p className="mt-1 text-xs text-[#8d8985]">
+                  Upload only photos you have permission to share and scan. <a href="/face-data" target="_blank" rel="noreferrer" className="underline">Face data policy</a>
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button

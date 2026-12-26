@@ -5,6 +5,8 @@ import AlbumPage from './pages/AlbumPage'
 import LoginPage from './pages/LoginPage'
 import PlatformPage from './pages/PlatformPage'
 import LandingPage from './pages/LandingPage'
+import LegalPage from './pages/LegalPage'
+import { LEGAL } from './content/legal'
 import { authAPI } from './lib/api'
 import { albumStore } from './lib/albumStore'
 import { applyStudio } from './config/studio'
@@ -12,6 +14,7 @@ import './index.css'
 
 // Mad Album routes:
 //   /                         - Mad Album landing page
+//   /privacy, /terms, ...    - policies (content/legal.js)
 //   /login                    - sign in (studios and the MadTech owner)
 //   /admin                    - studio console (signed-in studio)
 //   /platform                 - owner panel (MadTech)
@@ -40,6 +43,7 @@ async function start() {
   }
 
   if (path === '/') return render(<LandingPage />)
+  if (Object.hasOwn(LEGAL, path)) return render(<LegalPage path={path} />)
   if (path === '/login') return render(<LoginPage />)
   if (path === '/platform' || path.startsWith('/platform/')) return render(<PlatformPage />)
 
