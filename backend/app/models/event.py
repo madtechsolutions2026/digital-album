@@ -117,8 +117,8 @@ class Event(Base):
     photo_limit: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
-        default=5000,
-        server_default="5000",
+        default=0,
+        server_default="0",
         comment="Photos included with this event",
     )
 

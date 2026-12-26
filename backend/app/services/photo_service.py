@@ -132,7 +132,8 @@ class PhotoService:
         filename: str,
         event_id: int,
         skip_face_detection: bool = False,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        original_bytes: Optional[int] = None
     ) -> PhotoUploadResult:
         """
         Upload and process a photo.
@@ -150,6 +151,8 @@ class PhotoService:
             file_content: Raw bytes of the uploaded file
             filename: Original filename
             event_id: ID of the event this photo belongs to
+            original_bytes: Size of the camera file before it was shrunk; what
+                the photo takes from the studio's plan (see studio_usage.py)
             
         Returns:
             PhotoUploadResult with photo_id, face_count, and optional warning
@@ -159,6 +162,7 @@ class PhotoService:
             EventNotFoundError: If event doesn't exist
             DatabaseError: If database operation fails
         """
+        received_bytes = len(file_content)
         self.logger.info(
             f"Starting photo upload: filename={filename}, event_id={event_id}",
             extra={"uploaded_filename": filename, "event_id": event_id}
@@ -272,6 +276,7 @@ class PhotoService:
                 "height": stored_size[1]
             },
             "file_size_bytes": len(file_content),
+            "original_size_bytes": max(original_bytes or 0, received_bytes),
             "category": category
         }
         

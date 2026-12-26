@@ -27,7 +27,7 @@ export const LEGAL = {
         'The studio decides which photos to upload and who gets the album link. We store and process those photos for the studio. For studio accounts and this website, we decide how information is used.',
       ]],
       ['What we handle', [[
-        '**Studio account:** name, email address, a protected (hashed) form of the password, logo, colours, and the contact details the studio adds.',
+        '**Studio account:** studio name, your name, email address, a protected (hashed) form of the password, logo, colours, and the contact details the studio adds. If you start registering but do not enter the code we email you, we delete those details within 2 days.',
         '**Events and photos:** couple names, date, venue, chapters and the photos a studio uploads or imports from Google Drive.',
         '**Face data:** a set of numbers made from each face found in the photos, used only for Find me. See [Face data policy](/face-data).',
         '**Guest selfies:** used for one search and not saved.',
@@ -50,6 +50,7 @@ export const LEGAL = {
       ]],
       ['Who we share it with', [[
         '**Amazon Web Services (AWS)** hosts Mad Album. The live service runs on servers in Mumbai, India. Backup copies may be kept in another AWS region.',
+        '**Google (Gmail)** delivers the emails we send, such as registration codes.',
         '**Google Drive** is contacted only when a studio imports photos from it.',
         '**WhatsApp, Instagram, phone or email** open only when you tap those buttons. Their own policies then apply.',
         '**Authorities**, when the law requires it.',
@@ -120,10 +121,11 @@ export const LEGAL = {
     intro: 'The agreement between MadTech Solutions and anyone who uses Mad Album.',
     sections: [
       ['Agreement', [
-        `These terms apply when you use Mad Album, run by ${BUSINESS.name}, ${BUSINESS.place}. A studio accepts them when it uses its account. Guests accept them when they open an album. If you do not agree, please do not use Mad Album. You must be 18 or older to hold a studio account.`,
+        `These terms apply when you use Mad Album, run by ${BUSINESS.name}, ${BUSINESS.place}. A studio accepts them when it registers or uses its account. Guests accept them when they open an album. If you do not agree, please do not use Mad Album. You must be 18 or older to hold a studio account.`,
       ]],
       ['What we provide', [
-        'Mad Album lets a studio upload event photos, arrange them in chapters, share an album link, and let guests find photos with a selfie. Your plan sets the price, the limits and how long it lasts.',
+        'Mad Album lets a studio upload event photos, arrange them in chapters, share an album link, and let guests find photos with a selfie. Your plan sets the price, the storage and how long it lasts. Storage is counted by the size of the photos you upload.',
+        '**Free trial:** a studio that registers on the website starts with a small amount of free storage, shown on the register page. A trial has no fixed end date. We may end trials that are not used, after telling the studio by email.',
         '**Mad Album is for viewing and sharing. It is not a backup.** Photos are resized to at most 1920 pixels on the longest side, and the original files are not kept. The studio must keep its own originals.',
       ]],
       ['Studio responsibilities', ['The studio agrees to:', [
@@ -177,7 +179,7 @@ export const LEGAL = {
     intro: 'When you can cancel a plan and get your money back.',
     sections: [
       ['How a plan starts', [
-        'Mad Album is an online service, so nothing is shipped. After we receive payment, we set up the plan and send the sign-in details, normally within 2 working days.',
+        'Mad Album is an online service, so nothing is shipped. You can register and try it with a small amount of free storage. After we receive payment for a plan, we add its storage to your account, normally within 2 working days.',
       ]],
       ['Full refund', ['You get a full refund if:', [
         'You ask within 7 days of paying and have not uploaded any photos',

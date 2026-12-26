@@ -29,6 +29,7 @@ from app.middleware.access import AccessMiddleware
 from app.api.exception_handlers import register_exception_handlers
 from app.api.routes import photos_router, events_router, jobs_router, gallery_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.register import router as register_router
 from app.api.routes.studio import router as studio_router
 from app.api.routes.platform import router as platform_router
 from app.api.routes.drive import router as drive_router
@@ -191,6 +192,7 @@ def create_app() -> FastAPI:
     app.include_router(gallery_router)
     # The guest-selfie sign-up flow was retired; its routes are no longer served.
     app.include_router(auth_router)
+    app.include_router(register_router)
     app.include_router(studio_router)
     app.include_router(platform_router)
     app.include_router(drive_router)

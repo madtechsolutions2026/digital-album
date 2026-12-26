@@ -51,6 +51,7 @@ const PLANS = [
 const PLAN_ITEMS = ['No limit on events or chapters', 'AI face search for guests', 'Your logo, name and colours'];
 
 const FAQ = [
+  ['Can I try it first?', 'Yes. Register your studio with your email and start with 5 GB of free storage. To buy a plan, message us on WhatsApp.'],
   ['How is storage counted?', 'We count the size of the JPEG, PNG or WebP photos you upload. Split your storage between events and chapters as you like. Deleting photos frees space.'],
   ['Do you keep my original photos?', 'No. Mad Album is for viewing and sharing, not backup. It keeps a copy of each photo sized for phones and screens (up to 1920 pixels). Please keep your originals.'],
   ['How many events can I create?', 'As many as your storage allows. Each event gets its own album, link and QR code, with as many chapters as you need.'],
@@ -207,7 +208,7 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-2">
             <a href="/login" className="hidden rounded-full px-3 py-2 text-sm font-semibold hover:bg-lp-stone sm:block">Sign in</a>
-            <a href={WA_DEMO} target="_blank" rel="noreferrer" className="rounded-full bg-lp-ink px-4 py-2 text-sm font-semibold text-white hover:bg-lp-ink2">Book a demo</a>
+            <a href="/register" className="rounded-full bg-lp-ink px-4 py-2 text-sm font-semibold text-white hover:bg-lp-ink2">Register</a>
             <button onClick={() => setMenu(!menu)} className="rounded-lg p-2 hover:bg-lp-stone md:hidden" aria-label="Menu">
               {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -215,7 +216,7 @@ export default function LandingPage() {
         </div>
         {menu && (
           <nav className="border-t border-lp-line px-5 py-3 md:hidden">
-            {[...nav, ['Sign in', '/login']].map(([label, href]) => (
+            {[...nav, ['Sign in', '/login'], ['Register your studio', '/register']].map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenu(false)} className="block py-2.5 text-[15px] font-medium">{label}</a>
             ))}
           </nav>
@@ -235,11 +236,11 @@ export default function LandingPage() {
               Mad Album turns each wedding into an online album in your studio's name, logo and colours. Share one link; guests take a selfie and download every photo they're in.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
-                <MessageCircle size={17} /> Book a free demo
+              <a href="/register" className="flex items-center gap-2 rounded-full bg-lp-wine px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-lp-wine2">
+                Register your studio <ArrowRight size={16} />
               </a>
-              <a href="#pricing" className="flex items-center gap-2 rounded-full border border-lp-line2 bg-white px-6 py-3.5 text-sm font-semibold hover:bg-lp-stone">
-                See pricing <ArrowRight size={16} />
+              <a href={WA_DEMO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full border border-lp-line2 bg-white px-6 py-3.5 text-sm font-semibold hover:bg-lp-stone">
+                <MessageCircle size={17} /> Book a free demo
               </a>
             </div>
             <p className="mt-6 text-[13px] text-lp-ink/50">Built in Hyderabad by MadTech Solutions · No app needed for guests</p>
@@ -447,6 +448,7 @@ export default function LandingPage() {
             <div className="space-y-2.5">
               <p className="font-semibold">Studios</p>
               <a href="/login" className="block text-white/55 hover:text-white">Sign in</a>
+              <a href="/register" className="block text-white/55 hover:text-white">Register</a>
               <a href={WA_DEMO} target="_blank" rel="noreferrer" className="block text-white/55 hover:text-white">Book a demo</a>
             </div>
             <div className="space-y-2.5">

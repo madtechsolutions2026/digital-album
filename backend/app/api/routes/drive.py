@@ -131,7 +131,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
     from app.models.photo import Photo
     from app.models.studio import Studio
     from app.services.cache import event_photos_cache, events_list_cache
-    from app.services.studio_usage import studio_usage
+    from app.services.studio_usage import server_disk_low, storage_full_message, studio_usage
 
     prog = {"done": 0, "total": plan.total, "added": 0, "skipped": 0, "failed": 0, "over_limit": 0, "current": "",
             "fast": 0, "full": 0, "started": time.time()}
@@ -207,6 +207,9 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                         prog["done"] += 1
                         job_store.update(job_id, progress=dict(prog))
                         continue
+                    if limit and state["used"] + (f.size or 0) > limit or server_disk_low():
+                        state["full"] = True
+                        return
                     prog["current"] = f"{chapter}: {f.name}"
                     try:
                         raw = await client.preview_1920(f)
@@ -225,7 +228,8 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                                     data = await asyncio.to_thread(to_webp, raw)
                         del raw
                         async with save_lock:
-                            if limit and state["used"] + len(data) > limit:
+                            size = max(f.size or 0, len(data))  # what it takes from the plan
+                            if limit and state["used"] + size > limit:
                                 state["full"] = True
                                 return
                             if unchecked["chapter"] == chapter and unchecked["n"] > 0:
@@ -243,13 +247,16 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                             # A savepoint per photo; the real commit every 25 photos or 3 seconds
                             async with db.begin_nested():
                                 await service.upload_photo(file_content=data, filename=name, event_id=event_id,
-                                                           skip_face_detection=True, category=chapter)
+                                                           skip_face_detection=True, category=chapter, original_bytes=size)
                             state["unsaved"] += 1
                             if state["unsaved"] >= 25 or time.monotonic() - state["last_commit"] > 3:
                                 await db.commit()
                                 state["unsaved"] = 0
                                 state["last_commit"] = time.monotonic()
-                            state["used"] += len(data)
+                                if limit:  # include what was uploaded or deleted meanwhile
+                                    state["used"] = (await studio_usage(db, studio_id))["bytes"]
+                            else:
+                                state["used"] += size
                             have[chapter].add(name)
                         prog["added"] += 1
                     except Exception as e:  # one bad file never stops the import
@@ -268,7 +275,7 @@ async def _run_import(job_id: str, event_id: int, studio_id: int, client: DriveC
                 return
             if state["full"]:
                 job_store.update(job_id, status="failed", progress=dict(prog),
-                                 error="Your Mad Album storage is full. Delete old events or contact MadTech for more space.")
+                                 error=storage_full_message(studio) if limit else "The import stopped. Please contact MadTech.")
                 return
 
         events_list_cache.invalidate(f"studio:{studio_id}")

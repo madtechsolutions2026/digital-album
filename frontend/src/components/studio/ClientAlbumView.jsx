@@ -5,7 +5,7 @@ import ChapterManager from './ChapterManager';
 import PhotoManager from './PhotoManager';
 import CoverEditor from './CoverEditor';
 import FaceScanCard from './FaceScanCard';
-import PhotoCounter from './PhotoCounter';
+import StorageMeter from './StorageMeter';
 import { eventsAPI, adminPhotosAPI, errorText } from '../../lib/api';
 import { STUDIO } from '../../config/studio';
 
@@ -117,7 +117,7 @@ export default function ClientAlbumView({ activeEvent, onEventUpdated, onShowToa
             </p>
           )}
 
-          <PhotoCounter key={eventId} eventId={eventId} quota={quota} onChange={setQuota} onShowToast={onShowToast} disabled={busy} />
+          <StorageMeter quota={quota} />
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start [&>*]:min-w-0">
             <ChapterManager

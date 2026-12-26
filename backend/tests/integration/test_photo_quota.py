@@ -1,6 +1,5 @@
 """
-Photo counter and limits: 5,000 photos per event, split between chapters by the
-studio. Runs like test_multi_studio.py, against a real Postgres.
+Photo counts, and the limits an event or chapter can still be given. Runs like test_multi_studio.py, against a real Postgres.
 """
 
 import asyncio
@@ -56,16 +55,16 @@ async def sign_in(c, studios, key="a"):  # noqa: F811
     await login(c, s["email"], s["password"])
 
 
-async def test_new_event_counts_from_5000(app, studios):  # noqa: F811
+async def test_new_event_has_no_photo_limit(app, studios):  # noqa: F811
     async with client(app) as c:
         await sign_in(c, studios)
         ev = await event_with(c, ["Haldi", "Wedding", "Wedding / Rituals"])
         d = await upload(c, ev, ["1.webp", "2.webp"], "Wedding / Rituals")
-        assert d["quota"]["used"] == 2 and d["quota"]["left"] == 4998
+        assert d["quota"]["used"] == 2 and d["quota"]["left"] is None
         await upload(c, ev, ["1.webp"], "Wedding")
         await upload(c, ev, ["x.webp"])
         q = await quota(c, ev)
-        assert (q["used"], q["limit"], q["no_chapter"]) == (4, 5000, 1)
+        assert (q["used"], q["limit"], q["no_chapter"]) == (4, 0, 1)
         assert [(x["name"], x["used"]) for x in q["chapters"]] == [("Haldi", 0), ("Wedding", 3)]
     async with client(app) as other:
         await sign_in(other, studios, "b")
@@ -76,6 +75,7 @@ async def test_studio_splits_photos_between_chapters(app, studios):  # noqa: F81
     async with client(app) as c:
         await sign_in(c, studios)
         ev = await event_with(c, ["Haldi", "Wedding"])
+        await set_limit(app, ev, 5000)
         r = await limits(c, ev, {"Haldi": 3000, "Wedding": 2500})
         assert r.status_code == 400 and "5,500" in r.json()["detail"]
         assert (await limits(c, ev, {"Nope": 5})).status_code == 400
@@ -99,7 +99,7 @@ async def test_studio_splits_photos_between_chapters(app, studios):  # noqa: F81
         assert (await limits(c, ev, {"Haldi": 4})).status_code == 200
         r = await c.post("/api/photos/bulk-category", json={"photo_ids": [d["results"][0]["photo_id"]], "category": "Haldi"})
         assert r.status_code == 200
-        assert (await quota(c, ev))["chapters"][0] == {"name": "Haldi", "used": 4, "limit": 4, "left": 0}
+        assert (await quota(c, ev))["chapters"][0] .items() >= {"name": "Haldi", "used": 4, "limit": 4, "left": 0}.items()
 
 
 async def test_event_limit_and_deleting_frees_places(app, studios):  # noqa: F811

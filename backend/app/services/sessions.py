@@ -29,6 +29,7 @@ RESERVED_SLUGS = {
     "admin", "api", "assets", "e", "gallery", "health", "login", "logout", "platform",
     "register", "storage", "docs", "redoc", "openapi.json", "static", "madtech", "mad-album",
     "madalbum", "help", "support", "pricing", "about", "terms", "privacy", "signup", "www",
+    "face-data", "refunds", "cookies", "grievance", "guides", "landing",
 }
 
 

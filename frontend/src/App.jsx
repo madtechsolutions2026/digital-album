@@ -16,7 +16,8 @@ import ShareCard from './components/studio/ShareCard';
 import StudioLogo from './components/ui/StudioLogo';
 import { STUDIO } from './config/studio';
 import CreateEventFlow from './components/studio/CreateEventFlow';
-import PhotoCounter from './components/studio/PhotoCounter';
+import StorageMeter from './components/studio/StorageMeter';
+import { sizeText } from './lib/size';
 import { topOf } from './lib/album';
 import { sized } from './lib/media';
 
@@ -59,7 +60,6 @@ function fromServerEvent(e, extra = {}) {
     cover_url: e.cover_url || null,
     status: 'In progress',
     photosCount: e.photo_count || 0,
-    photoLimit: e.photo_limit ?? 0,
     guestsCount: 0,
     ...extra,
   };
@@ -246,7 +246,7 @@ function EventRow({ event, isActive, onSelect, onOpenQr, onUpload, onDelete, com
       </button>
 
       <div className="flex items-center gap-5 text-xs text-[#6d6863] sm:w-auto">
-        <span className="tabular-nums"><b className="text-ink">{(event.photosCount || 0).toLocaleString('en-IN')}</b>{event.photoLimit ? ` of ${event.photoLimit.toLocaleString('en-IN')}` : ''} photos</span>
+        <span className="tabular-nums"><b className="text-ink">{(event.photosCount || 0).toLocaleString('en-IN')}</b> photos</span>
         <span><b className="text-ink">{chapters}</b> chapters</span>
         {!compact && event.access_code && (
           <span className="hidden items-center gap-1.5 font-mono md:flex">
@@ -555,15 +555,14 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
       .finally(() => setIsLoadingFolders(false));
   }, [eventId]);
 
-  // Photo counter: used and left, for the event and each chapter
+  // Storage used and left, for the plan, this event and its chapters
   const [quota, setQuota] = useState(null);
   const loadQuota = useCallback(() => {
     if (!eventId) return;
     eventsAPI.quota(eventId).then((res) => setQuota(res.data.data)).catch((err) => console.debug('Counter note', err));
   }, [eventId]);
-  const chapterQuota = quota?.chapters.find((c) => c.name === topOf(category));
-  const placesLeft = [quota?.left, chapterQuota?.left].filter((n) => n != null);
-  const room = placesLeft.length ? Math.min(...placesLeft) : null; // null = no limit
+  const chosenBytes = useMemo(() => selectedFiles.reduce((n, f) => n + f.size, 0), [selectedFiles]);
+  const spaceLeft = quota?.storage?.left; // null = no limit
 
   useEffect(() => {
     setQuota(null);
@@ -660,7 +659,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
       let part = [];
       let partBytes = 0;
       shrunk.forEach((blob, i) => {
-        const item = { blob, name: blob.name || asWebp(group[i].name) };
+        const item = { blob, name: blob.name || asWebp(group[i].name), size: group[i].size };
         if (part.length && partBytes + blob.size > 20 * 1024 * 1024) { parts.push(part); part = []; partBytes = 0; }
         part.push(item);
         partBytes += blob.size;
@@ -676,10 +675,12 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           items.forEach(({ blob, name }) => formData.append('files', blob, name));
           formData.append('event_id', eventId);
           formData.append('category', category);
+          // The plan counts the size of the original photos
+          formData.append('original_sizes', items.map((x) => x.size).join(','));
           const res = await photosAPI.uploadBatch(formData);
           const q = res.data?.data?.quota;
           // Requests finish out of order; the counter only ever moves up during an upload
-          if (q) setQuota((cur) => (cur && cur.used > q.used ? cur : q));
+          if (q) setQuota((cur) => (cur && cur.storage.used > q.storage.used ? cur : q));
           if (res.data?.data?.limit_message) limitMessage = res.data.data.limit_message;
           for (const r of res.data?.data?.results || []) {
             if (r.over_limit) { overLimit++; continue; }
@@ -695,7 +696,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           }
           return;
         } catch (err) {
-          if (err.response?.status === 413 && err.response.data?.detail) { failed += items.length; onShowToast(err.response.data.detail); return; }
+          if ([413, 507].includes(err.response?.status) && err.response.data?.detail) { overLimit += items.length; limitMessage = err.response.data.detail; return; }
           if (attempt === 2) { console.warn('Batch upload failed', err); failed += items.length; }
           else await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
         }
@@ -705,7 +706,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
     const runner = async () => {
       while (nextBatch < batches.length) {
         const group = batches[nextBatch++];
-        // The chapter or event is full: nothing more would fit
+        // The storage is full: nothing more would fit
         if (limitMessage) overLimit += group.length;
         else await sendBatch(group);
         completed += group.length;
@@ -804,7 +805,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
           {activeEvent ? (
             <>
               Active Vault: <b className="text-kumkum">{activeEvent.name}</b> (Code: <span className="font-mono">{activeEvent.access_code}</span>).
-              Select a ceremony folder, then dump your high-res folders (up to 5,000 photos).
+              Select a ceremony folder, then dump your high-res folders.
             </>
           ) : (
             'Select or create an event from the Events tab before uploading photos.'
@@ -814,7 +815,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
 
       {activeEvent ? (
         <div className="space-y-6">
-          <PhotoCounter key={eventId} eventId={eventId} quota={quota} onChange={setQuota} onShowToast={onShowToast} disabled={isUploading} />
+          <StorageMeter quota={quota} />
 
           {/* 1. Ceremony Folders Navigation & Status */}
           <section className="soft-card rounded-3xl p-6 sm:p-7">
@@ -941,7 +942,7 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                   Drag and drop your ceremony folder here, or click to browse
                 </h3>
                 <p className="mt-1 text-xs text-[#8d8985] max-w-md mx-auto">
-                  Whole folders of up to 5,000 photos. Photos already in this chapter are skipped, so you can choose a folder again to resume.
+                  Choose a whole folder at its full size. Photos already in this chapter are skipped, so you can choose a folder again to resume.
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-3">
                   <span className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-[#605952] border border-[#dbd7d3]">
@@ -960,16 +961,16 @@ function UploadsView({ activeEvent, onUploadComplete, onShowToast, initialCatego
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-bold text-[#2a211a]">
-                      {selectedFiles.length} photos staged for upload
+                      {selectedFiles.length} photos ({sizeText(chosenBytes)}) staged for upload
                     </p>
                     <p className="text-xs text-[#8d8985]">
                       Ready to dump into <b>{category}</b> folder for event <b>{activeEvent.name}</b>.
                     </p>
-                    {!isUploading && room != null && selectedFiles.length > room && (
+                    {!isUploading && spaceLeft != null && chosenBytes > spaceLeft && (
                       <p className="mt-1.5 text-xs font-semibold text-rose-700">
-                        {room === 0
-                          ? `${chapterQuota?.left === 0 ? topOf(category) : 'This event'} is full, so new photos won't be added.`
-                          : `Only ${room.toLocaleString('en-IN')} more fit in ${chapterQuota?.left === room ? topOf(category) : 'this event'}. Photos already uploaded don't count again.`}
+                        {spaceLeft === 0
+                          ? "Your storage is full, so new photos won't be added."
+                          : `You have ${sizeText(spaceLeft)} left, so not all of these fit. Photos already uploaded don't count again.`}
                       </p>
                     )}
                   </div>

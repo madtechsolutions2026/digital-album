@@ -40,7 +40,7 @@ class StudioCreate(BaseModel):
     slug: str = Field(..., min_length=3, max_length=40)
     email: str = Field(..., min_length=5, max_length=254)
     contact_name: Optional[str] = Field(None, max_length=120)
-    storage_limit_mb: int = Field(5120, ge=0, le=10_000_000)
+    storage_limit_mb: int = Field(102_400, ge=0, le=10_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
 
     @field_validator("slug")
@@ -80,7 +80,7 @@ class EventLimit(BaseModel):
 
 async def _studio_row(db: AsyncSession, s: Studio, usage: dict) -> dict:
     users = (await db.execute(select(StudioUser).where(StudioUser.studio_id == s.studio_id))).scalars().all()
-    u = usage.get(s.studio_id, {"events": 0, "photos": 0, "bytes": 0})
+    u = usage.get(s.studio_id, {"events": 0, "photos": 0, "bytes": 0, "disk_bytes": 0})
     return {
         "studio_id": s.studio_id,
         "slug": s.slug,

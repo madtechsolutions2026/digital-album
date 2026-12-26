@@ -150,6 +150,10 @@ export const authAPI = {
   login: (email, password) => api.post('/api/auth/login', { email, password }),
   logout: () => api.post('/api/auth/logout'),
   me: () => api.get('/api/auth/me'),
+  registerInfo: () => api.get('/api/auth/register'),
+  register: (data) => api.post('/api/auth/register', data),
+  resendRegister: (email, token) => api.post('/api/auth/register/resend', { email, token }),
+  verifyRegister: (email, token, code) => api.post('/api/auth/register/verify', { email, token, code }),
 };
 
 export const studioAPI = {
@@ -169,6 +173,5 @@ export const platformAPI = {
   createStudio: (data) => api.post('/api/platform/studios', data),
   updateStudio: (id, data) => api.patch(`/api/platform/studios/${id}`, data),
   events: (id) => api.get(`/api/platform/studios/${id}/events`),
-  setPhotoLimit: (eventId, photo_limit) => api.patch(`/api/platform/events/${eventId}`, { photo_limit }),
   resetPassword: (id) => api.post(`/api/platform/studios/${id}/reset-password`),
 };

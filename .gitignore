@@ -58,3 +58,6 @@ frontend/.vite/
 
 # Alembic
 backend/alembic/versions/__pycache__/
+
+# Server settings (deploy/aws)
+**/.env.aws*

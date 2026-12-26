@@ -1,6 +1,6 @@
 """SQLAlchemy database models."""
 
-from app.models.studio import Studio, StudioUser
+from app.models.studio import PendingSignup, Studio, StudioUser
 from app.models.event import Event
 from app.models.photo import Photo
 from app.models.face_embedding import FaceEmbedding

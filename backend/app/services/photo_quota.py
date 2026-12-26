@@ -1,7 +1,8 @@
 """
 Photo allowance of an event.
 
-Each event has photo_limit photos in all (0 = no limit). The studio may also
+Plans are sold by storage (studio_usage.py), so events have no photo limit
+unless MadTech sets one: photo_limit photos in all (0 = no limit). The studio may also
 cap its chapters (event.chapter_limits, by main chapter name); sub-chapters
 ("Muhurtham / Rituals") count towards their main chapter. A chapter without a
 cap shares whatever the event has left. Counts are always read from the photos
@@ -13,7 +14,6 @@ from typing import Dict, Optional
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-DEFAULT_PHOTO_LIMIT = 5000
 SUB_SEP = " / "
 
 # Uploads arrive as many requests at once, and each sees only committed photos.
@@ -62,7 +62,14 @@ def build_quota(event, counts: Dict[str, int]) -> dict:
 
 
 async def event_quota(db: AsyncSession, event) -> dict:
-    return build_quota(event, await chapter_counts(db, event.event_id))
+    """Photo counts and limits, plus the storage behind them (studio_usage.py)."""
+    from app.services.studio_usage import event_storage
+    quota = build_quota(event, await chapter_counts(db, event.event_id))
+    storage = await event_storage(db, event)
+    chapters = storage.pop("chapters")
+    for c in quota["chapters"]:
+        c["bytes"] = chapters.get(c["name"], 0)
+    return {**quota, "storage": storage}
 
 
 def _room(event, counts: Dict[str, int], chapter: str) -> tuple[Optional[int], Optional[int]]:

@@ -2,9 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, ExternalLink, HardDrive, Images, KeyRound, LogOut, Pause, Play, Plus, Store, X } from 'lucide-react';
 import MadAlbumLogo from '../components/brand/MadAlbumLogo';
 import { authAPI, errorText, platformAPI } from '../lib/api';
+import { sizeText } from '../lib/size';
 
-const gb = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0)} GB` : `${mb} MB`);
-const bytes = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 function welcomeMessage(studio, login) {
@@ -46,7 +45,7 @@ function Credentials({ studio, login, onClose }) {
 }
 
 function AddStudio({ onClose, onCreated }) {
-  const [f, setF] = useState({ name: '', slug: '', email: '', contact_name: '', storage_gb: 5, notes: '' });
+  const [f, setF] = useState({ name: '', slug: '', email: '', contact_name: '', storage_gb: 100, notes: '' });
   const [slugTouched, setSlugTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -91,11 +90,12 @@ function AddStudio({ onClose, onCreated }) {
             <input className={input} value={f.contact_name} onChange={(e) => set({ contact_name: e.target.value })} />
           </label>
           <label className="block text-xs font-semibold text-mt-ink/70">Storage (GB)
-            <input className={input} type="number" min="0" step="0.5" value={f.storage_gb} onChange={(e) => set({ storage_gb: e.target.value })} />
+            <input className={input} type="number" min="0" step="0.5" list="plans" value={f.storage_gb} onChange={(e) => set({ storage_gb: e.target.value })} />
+            <datalist id="plans"><option value="100">Starter</option><option value="250">Studio</option><option value="500">Pro</option><option value="1024">Max</option></datalist>
           </label>
         </div>
         <label className="block text-xs font-semibold text-mt-ink/70">Notes (plan, price, billing)
-          <input className={input} value={f.notes} placeholder="e.g. ₹999/month, paid till Mar" onChange={(e) => set({ notes: e.target.value })} />
+          <input className={input} value={f.notes} placeholder="e.g. Starter ₹2,499, paid till Dec 2027" onChange={(e) => set({ notes: e.target.value })} />
         </label>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-mt-blue to-mt-sky py-2.5 text-sm font-bold text-white disabled:opacity-60">
@@ -106,47 +106,23 @@ function AddStudio({ onClose, onCreated }) {
   );
 }
 
-// Each event's photos and allowance; add photos here once a studio has paid.
 function StudioEvents({ studio, onClose }) {
   const [events, setEvents] = useState(null);
   const [error, setError] = useState('');
-  const load = useCallback(() => {
+  useEffect(() => {
     platformAPI.events(studio.studio_id).then((r) => setEvents(r.data.data)).catch((e) => setError(errorText(e)));
   }, [studio.studio_id]);
-  useEffect(() => { load(); }, [load]);
-
-  const save = async (event, limit) => {
-    setError('');
-    try { await platformAPI.setPhotoLimit(event.event_id, limit); load(); } catch (e) { setError(errorText(e)); }
-  };
-  const edit = (event) => {
-    const v = window.prompt(`Photos for ${event.name} (0 = no limit):`, String(event.photo_limit));
-    if (v === null) return;
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 0) { setError('Enter a whole number of photos.'); return; }
-    save(event, n);
-  };
-  const n = (x) => x.toLocaleString('en-IN');
 
   return (
-    <Modal title={`${studio.name}: photos per event`} onClose={onClose}>
+    <Modal title={`${studio.name}: events`} onClose={onClose}>
       {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {events === null && !error && <p className="text-sm text-mt-ink/50">Loading…</p>}
       {events?.length === 0 && <p className="text-sm text-mt-ink/60">This studio has no events yet.</p>}
       <ul className="max-h-[60vh] divide-y divide-mt-ink/10 overflow-y-auto">
         {events?.map((e) => (
-          <li key={e.event_id} className="flex items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-mt-navy">{e.name}</p>
-              <button onClick={() => edit(e)} title="Change the number of photos" className="mt-0.5 text-xs tabular-nums text-mt-ink/60 hover:text-mt-blue">
-                {n(e.photos)} of {e.photo_limit ? n(e.photo_limit) : 'no limit'}
-              </button>
-            </div>
-            {e.photo_limit > 0 && (
-              <button onClick={() => save(e, e.photo_limit + 5000)} className="shrink-0 rounded-lg border border-mt-ink/15 px-2.5 py-1.5 text-xs font-bold text-mt-navy hover:bg-mt-mist">
-                Add 5,000
-              </button>
-            )}
+          <li key={e.event_id} className="flex items-center justify-between gap-3 py-3 text-sm">
+            <span className="truncate font-bold text-mt-navy">{e.name}</span>
+            <span className="shrink-0 text-xs tabular-nums text-mt-ink/70">{e.photos.toLocaleString('en-IN')} photos</span>
           </li>
         ))}
       </ul>
@@ -208,11 +184,12 @@ function StudioRow({ s, onChanged, onCredentials }) {
         <p className="mt-0.5">{login?.last_login_at ? `Last in ${new Date(login.last_login_at).toLocaleDateString('en-IN')}` : 'Never signed in'}</p>
       </td>
       <td className="px-3 py-4 text-xs text-mt-ink/70">
-        <p><button onClick={() => setShowEvents(true)} title="Photos per event" className="underline decoration-mt-ink/25 underline-offset-2 hover:text-mt-blue"><b className="text-mt-navy">{s.usage.events}</b> events</button> · <b className="text-mt-navy">{s.usage.photos.toLocaleString('en-IN')}</b> photos</p>
+        <p><button onClick={() => setShowEvents(true)} title="See events" className="underline decoration-mt-ink/25 underline-offset-2 hover:text-mt-blue"><b className="text-mt-navy">{s.usage.events}</b> events</button> · <b className="text-mt-navy">{s.usage.photos.toLocaleString('en-IN')}</b> photos</p>
         <div className="mt-2 h-1.5 w-36 overflow-hidden rounded-full bg-mt-mist">
           <div className={`h-full rounded-full ${usedPct > 90 ? 'bg-red-500' : 'bg-mt-blue'}`} style={{ width: `${usedPct}%` }} />
         </div>
-        <button onClick={editLimit} className="mt-1 hover:text-mt-blue">{bytes(s.usage.bytes)} of {s.storage_limit_mb ? gb(s.storage_limit_mb) : 'no limit'}</button>
+        <button onClick={editLimit} className="mt-1 hover:text-mt-blue">{sizeText(s.usage.bytes)} of {s.storage_limit_mb ? sizeText(s.storage_limit_mb * 1024 * 1024) : 'no limit'}</button>
+        <p className="mt-0.5 text-mt-ink/60" title="Space the studio's photos really take on the server">{sizeText(s.usage.disk_bytes)} on the server</p>
       </td>
       <td className="px-3 py-4 text-xs">
         <button onClick={editNotes} className="max-w-[12rem] text-left text-mt-ink/70 hover:text-mt-blue">{s.notes || <span className="text-mt-ink/35">Add note</span>}</button>
@@ -247,7 +224,7 @@ export default function PlatformPage() {
   useEffect(() => { document.title = 'Owner panel | Mad Album'; load(); }, [load]);
 
   const totals = useMemo(() => (studios || []).reduce((t, s) => ({
-    studios: t.studios + 1, active: t.active + (s.status === 'active'), photos: t.photos + s.usage.photos, bytes: t.bytes + s.usage.bytes,
+    studios: t.studios + 1, active: t.active + (s.status === 'active'), photos: t.photos + s.usage.photos, bytes: t.bytes + s.usage.disk_bytes,
   }), { studios: 0, active: 0, photos: 0, bytes: 0 }), [studios]);
 
   const signOut = async () => { try { await authAPI.logout(); } catch { /* ignore */ } window.location.assign('/login'); };
@@ -276,7 +253,7 @@ export default function PlatformPage() {
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {[[Store, 'Studios', totals.studios], [Play, 'Active', totals.active], [Images, 'Photos', totals.photos.toLocaleString('en-IN')], [HardDrive, 'Storage used', bytes(totals.bytes)]].map(([Icon, label, val]) => (
+          {[[Store, 'Studios', totals.studios], [Play, 'Active', totals.active], [Images, 'Photos', totals.photos.toLocaleString('en-IN')], [HardDrive, 'Used on the server', sizeText(totals.bytes)]].map(([Icon, label, val]) => (
             <div key={label} className="rounded-2xl bg-white p-5 ring-1 ring-mt-ink/5">
               <Icon size={18} className="text-mt-blue" />
               <p className="mt-3 text-2xl font-bold">{val}</p>

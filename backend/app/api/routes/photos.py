@@ -29,6 +29,7 @@ from app.repositories import PhotoRepository
 from app.exceptions import ValidationError
 from app.services.auth import verify_gallery_access
 from app.services.photo_quota import chapter_counts, event_quota, full_message, places_for, top_chapter
+from app.services.studio_usage import SERVER_FULL, server_disk_low, storage_full_message, storage_left
 
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,7 @@ async def upload_photo(
     event_id: Annotated[int, Form(description="ID of the event this photo belongs to")],
     skip_face_detection: Annotated[bool, Form(description="Skip face detection for faster upload")] = False,
     category: Annotated[Optional[str], Form(description="Optional sub-category label, e.g. the folder name (Haldi, Groom Home)")] = None,
+    original_size: Annotated[Optional[int], Form(ge=0, description="Size in bytes before the browser shrank it")] = None,
     photo_service: PhotoService = Depends(get_photo_service),
     db: AsyncSession = Depends(get_db),
     ctx: StudioContext = Depends(require_studio)
@@ -178,16 +180,12 @@ async def upload_photo(
 
     # Only into this studio's own events, and within its storage allowance
     event = await owned_event(db, event_id, ctx)
-    limit_mb = ctx.studio.storage_limit_mb or 0
-    if limit_mb:
-        from app.services.studio_usage import studio_usage
-        used = (await studio_usage(db, ctx.studio_id))["bytes"]
-        if used + (file.size or 0) > limit_mb * 1024 * 1024:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Your Mad Album storage ({limit_mb // 1024 if limit_mb >= 1024 else limit_mb} "
-                       f"{'GB' if limit_mb >= 1024 else 'MB'}) is full. Delete old events or contact MadTech for more space.",
-            )
+    if server_disk_low():
+        raise HTTPException(status_code=507, detail=SERVER_FULL)
+    size = max(original_size or 0, file.size or 0)
+    left = await storage_left(db, ctx.studio, size)
+    if left is not None and size > left:
+        raise HTTPException(status_code=413, detail=storage_full_message(ctx.studio))
     
     # Validate file was provided
     if not file:
@@ -213,7 +211,8 @@ async def upload_photo(
         filename=file.filename or "unknown",
         event_id=event_id,
         skip_face_detection=skip_face_detection,
-        category=category.strip() if category and category.strip() else None
+        category=category.strip() if category and category.strip() else None,
+        original_bytes=original_size
     )
     
     # Commit transaction
@@ -261,6 +260,7 @@ async def upload_photo_batch(
     files: Annotated[list[UploadFile], File(description="Up to 25 images, already resized by the browser")],
     event_id: Annotated[int, Form()],
     category: Annotated[Optional[str], Form()] = None,
+    original_sizes: Annotated[Optional[str], Form(description="Sizes in bytes before shrinking, comma-separated, in file order")] = None,
     photo_service: PhotoService = Depends(get_photo_service),
     db: AsyncSession = Depends(get_db),
     ctx: StudioContext = Depends(require_studio),
@@ -272,16 +272,13 @@ async def upload_photo_batch(
         raise HTTPException(status_code=400, detail="Send at most 25 photos per request.")
     event = await owned_event(db, event_id, ctx)
 
-    limit_mb = ctx.studio.storage_limit_mb or 0
-    if limit_mb:
-        from app.services.studio_usage import studio_usage
-        used = (await studio_usage(db, ctx.studio_id))["bytes"]
-        if used + sum(f.size or 0 for f in files) > limit_mb * 1024 * 1024:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Your Mad Album storage ({limit_mb // 1024 if limit_mb >= 1024 else limit_mb} "
-                       f"{'GB' if limit_mb >= 1024 else 'MB'}) is full. Delete old events or contact MadTech for more space.",
-            )
+    if server_disk_low():
+        raise HTTPException(status_code=507, detail=SERVER_FULL)
+    # What each photo takes from the plan: its size before the browser shrank it
+    given = [int(x) for x in (original_sizes or "").split(",") if x.strip().isdigit()]
+    if len(given) != len(files):
+        given = [0] * len(files)
+    sizes = [max(g, f.size or 0) for g, f in zip(given, files)]
 
     from app.models.guest import Guest
     from sqlalchemy import select, func
@@ -301,12 +298,14 @@ async def upload_photo_batch(
     )
     existing = {r[0] for r in rows}
 
-    # Photos beyond the event's (or this chapter's) limit are left out, the rest go in
+    # Photos beyond the plan's storage, or a limit set on the event or chapter,
+    # are left out; the rest go in
+    space = await storage_left(db, ctx.studio, sum(s for s, n in zip(sizes, names) if n not in existing))
     places = await places_for(db, event, cat, len(set(names) - existing))
     limit_note = None
 
     results = []
-    for f in files:
+    for f, size in zip(files, sizes):
         name = f.filename or "unknown"
         if name in existing:
             results.append({"filename": name, "ok": True, "skipped": True})
@@ -314,6 +313,10 @@ async def upload_photo_batch(
         existing.add(name)
         if f.content_type not in ("image/jpeg", "image/png", "image/webp"):
             results.append({"filename": name, "ok": False, "error": "Unsupported file type"})
+            continue
+        if space is not None and size > space:
+            limit_note = limit_note or storage_full_message(ctx.studio)
+            results.append({"filename": name, "ok": False, "over_limit": True, "error": limit_note})
             continue
         if places <= 0:
             limit_note = limit_note or full_message(event, await chapter_counts(db, event_id), cat)
@@ -323,8 +326,10 @@ async def upload_photo_batch(
             content = await f.read()
             async with db.begin_nested():
                 r = await photo_service.upload_photo(file_content=content, filename=name, event_id=event_id,
-                                                     skip_face_detection=True, category=cat)
+                                                     skip_face_detection=True, category=cat, original_bytes=size)
             places -= 1
+            if space is not None:
+                space -= size
             results.append({"filename": name, "ok": True, "photo_id": r.photo_id, "file_path": r.file_path,
                             "_content": content if has_guests else None})
         except Exception as e:

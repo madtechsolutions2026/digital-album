@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, HardDrive, ImagePlus, KeyRound, Link2, Palette, Phone } from 'lucide-react';
 import { studioAPI, errorText } from '../../lib/api';
 import { THEME_PRESETS, STUDIO, applyStudio, applyTheme } from '../../config/studio';
+import { sizeText } from '../../lib/size';
 
 const CONTACT_FIELDS = [
   { key: 'whatsapp', label: 'WhatsApp number', placeholder: '919900000000 (with country code)' },
@@ -33,11 +34,6 @@ function Field({ label, children }) {
       <div className="mt-1.5">{children}</div>
     </label>
   );
-}
-
-function fmtBytes(b) {
-  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(1)} GB`;
-  return `${Math.max(0, Math.round(b / 1024 ** 2))} MB`;
 }
 
 // Live preview of an album cover in the chosen colours
@@ -243,13 +239,13 @@ export default function StudioSettings({ onShowToast }) {
               </p>
             </Section>
 
-            <Section icon={HardDrive} title="Storage" sub={`${usage.events} events · ${usage.photos.toLocaleString('en-IN')} photos`}>
+            <Section icon={HardDrive} title="Storage" sub="Counted by the size of the photos you upload.">
               <div className="h-2.5 overflow-hidden rounded-full bg-porcelain">
                 <div className={`h-full rounded-full ${usedPct > 90 ? 'bg-red-500' : 'bg-marigold'}`} style={{ width: `${usedPct}%` }} />
               </div>
               <p className="mt-2 text-xs text-[#7d7874]">
-                {fmtBytes(usage.bytes)} used{limitMb ? ` of ${fmtBytes(limitMb * 1024 * 1024)}` : ''}
-                {usedPct > 90 && ' · nearly full: delete old events or ask MadTech for more space'}
+                {sizeText(usage.bytes)} used{limitMb ? ` of ${sizeText(limitMb * 1024 * 1024)}` : ''}
+                {usedPct > 90 && ' · nearly full: delete photos you don\'t need or ask MadTech for more storage'}
               </p>
             </Section>
 

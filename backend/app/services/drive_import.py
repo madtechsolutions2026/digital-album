@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 API = "https://www.googleapis.com/drive/v3/files"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp"}
-MAX_PHOTOS = 5000
+MAX_PHOTOS = 50_000  # per import; the plan's storage is the real limit
 MAX_DOWNLOAD_BYTES = 60 * 1024 * 1024  # a single camera original larger than this is skipped
 
 

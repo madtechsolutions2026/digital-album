@@ -45,8 +45,9 @@ class Studio(Base):
     # albums stay viewable so couples are never cut off mid-dispute.
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
 
-    # Disk allowance for photos, in megabytes (0 = no limit)
-    storage_limit_mb: Mapped[int] = mapped_column(Integer, nullable=False, default=5120)
+    # Plan storage in megabytes (0 = no limit), counted by the size of the
+    # photos the studio uploads (services/studio_usage.py)
+    storage_limit_mb: Mapped[int] = mapped_column(Integer, nullable=False, default=102_400)
 
     # Free text for MadTech: plan, price, billing notes
     notes: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
@@ -91,3 +92,19 @@ class StudioUser(Base):
 
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+
+class PendingSignup(Base):
+    """A studio that filled in the register form but has not entered the code
+    from its email yet. Becomes a Studio + StudioUser once the code is right."""
+
+    __tablename__ = "pending_signups"
+
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    studio_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
