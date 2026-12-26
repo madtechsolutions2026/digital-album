@@ -4,7 +4,7 @@
 #   sudo bash /opt/digital-album/deploy/aws/set-email.sh
 #
 # Asks for the Gmail address and its app password (Google Account > Security >
-# 2-Step Verification > App passwords). The password is not shown or logged; it
+# 2-Step Verification > App passwords). Only * is shown and nothing is logged; it
 # is saved only in .env.aws on this server.
 set -euo pipefail
 KIT=/opt/digital-album/deploy/aws
@@ -13,10 +13,41 @@ ENVF=$KIT/.env.aws
 
 read -rp "Gmail address [madtechsolutions.in@gmail.com]: " user
 user=${user:-madtechsolutions.in@gmail.com}
-read -rsp "App password (16 letters, it stays hidden): " pass; echo
-pass=${pass//[[:space:]]/}
 [[ $user =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "That is not an email address."; exit 1; }
-[[ $pass =~ ^[a-zA-Z]{16}$ ]] || { echo "An app password has 16 letters. Nothing was changed."; exit 1; }
+
+# Shows * for each character, so a paste that did not work is easy to see
+read_hidden() {
+  local c
+  secret=
+  while IFS= read -rsn1 c; do
+    case $c in
+      '') break ;;                                   # Enter
+      $'\177'|$'\b') [ -n "$secret" ] && { secret=${secret%?}; printf '\b \b'; } ;;
+      *) secret+=$c; printf '*' ;;
+    esac
+  done
+  echo
+}
+# Keeps the 16 letters from what was pasted: spaces, quotes, "SMTP_PASS=" and
+# the marks some terminals put around a paste are dropped
+clean() {
+  local v=$1
+  v=${v//$'\e[200~'/}; v=${v//$'\e[201~'/}
+  v=${v##*=}
+  printf '%s' "${v//[^a-zA-Z]/}"
+}
+
+pass=
+for try in 1 2 3 4 5; do
+  echo
+  echo "Paste the app password (right-click > Paste, or Ctrl+Shift+V), then press Enter."
+  printf 'App password: '
+  read_hidden
+  pass=$(clean "$secret"); secret=
+  [ ${#pass} = 16 ] && break
+  echo "That has ${#pass} letters, but an app password has 16. Try again."
+done
+[ ${#pass} = 16 ] || { echo "Nothing was changed."; exit 1; }
 
 echo "Checking with Gmail..."
 if ! SMTP_USER=$user SMTP_PASSWORD=$pass python3 - <<'PY'
