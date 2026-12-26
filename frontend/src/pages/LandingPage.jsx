@@ -41,31 +41,22 @@ const COMPARE = [
   ['Your WhatsApp and Instagram buttons on the album', true, false],
 ];
 
+// Keep in step with the pricing PDF sent to studios and with /terms.
 const PLANS = [
-  {
-    name: 'Single', price: '₹999', per: 'one-time',
-    pitch: 'Try it on one wedding.',
-    items: ['1 event ID for 12 months', '5,000 photo uploads', 'Selfie search for guests', 'Your branding and colours'],
-  },
-  {
-    name: 'Studio', price: '₹5,999', per: 'per year', popular: true,
-    pitch: 'For studios shooting every month.',
-    items: ['5 event IDs, 12 months each', '40,000 photo uploads, shared', 'Rename and reuse IDs for new clients', 'Everything in Single'],
-  },
-  {
-    name: 'Pro', price: '₹11,999', per: 'per year',
-    pitch: 'For busy studios in wedding season.',
-    items: ['15 event IDs, 12 months each', '1,20,000 photo uploads, shared', 'Priority WhatsApp support', 'Everything in Studio'],
-  },
+  { name: 'Starter', storage: '100 GB', price: '₹2,499', pitch: 'To try it on your next weddings.' },
+  { name: 'Studio', storage: '250 GB', price: '₹4,999', pitch: 'For studios shooting every month.', popular: true },
+  { name: 'Pro', storage: '500 GB', price: '₹8,999', pitch: 'For busy wedding seasons.' },
+  { name: 'Max', storage: '1 TB', price: '₹14,999', pitch: 'For large teams.' },
 ];
+const PLAN_ITEMS = ['No limit on events or chapters', 'AI face search for guests', 'Your logo, name and colours'];
 
 const FAQ = [
-  ['What is an event ID?', 'An event ID is one album slot. It stays active for 12 months from purchase. You can rename it and create a new link to use it for another client within those 12 months.'],
-  ['How are photos counted?', 'Every photo you upload counts towards your plan, including photos you delete later. On Studio and Pro, the upload count is shared across all your event IDs, so a big wedding simply uses more of it.'],
-  ['What happens when I reuse an event ID for a new client?', 'The old link stops working, the previous client\'s photos and face data are removed, and you get a fresh link for the new client. Download anything you want to keep before you reuse it.'],
-  ['What happens after 12 months?', 'The album closes. We remind you before that so you or your client can download the photos. You can also renew the event ID.'],
+  ['How is storage counted?', 'We count the size of the JPEG, PNG or WebP photos you upload. Split your storage between events and chapters as you like. Deleting photos frees space.'],
+  ['Do you keep my original photos?', 'No. Mad Album is for viewing and sharing, not backup. It keeps a copy of each photo sized for phones and screens (up to 1920 pixels). Please keep your originals.'],
+  ['How many events can I create?', 'As many as your storage allows. Each event gets its own album, link and QR code, with as many chapters as you need.'],
+  ['What happens after 12 months?', 'Renew your plan to keep your albums online. If you do not renew, the albums close and we delete the photos after 30 days. We remind you before that.'],
   ['Do guests need to install an app?', 'No. The album opens in any phone browser from a link or QR code.'],
-  ['Can I run out of uploads mid-season?', 'Add 10,000 more uploads any time for ₹699. They stay valid until your plan renews.'],
+  ['Can I add more storage?', 'Yes. Add 100 GB any time for ₹1,999. It stays active until your plan ends.'],
 ];
 
 // ---- Photos --------------------------------------------------------------
@@ -357,23 +348,23 @@ export default function LandingPage() {
       {/* Pricing */}
       <section id="pricing" className="scroll-mt-20 bg-lp-warm py-20">
         <div className="mx-auto max-w-6xl px-5">
-          <SectionTitle eyebrow="Pricing" title="Simple plans for every studio" text="Each event ID is one album, active for 12 months. Rename it and make a new link for your next client whenever you like." />
-          <div className="mt-12 grid gap-5 lg:grid-cols-3">
+          <SectionTitle eyebrow="Pricing" title="Simple plans for every studio" text="One yearly price. Add as many events and chapters as your storage allows." />
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {PLANS.map((p, i) => (
               <Reveal key={p.name} delay={i * 110} className={`relative flex flex-col rounded-3xl p-7 transition duration-300 hover:-translate-y-1 ${p.popular ? 'bg-lp-ink text-white shadow-soft-xl lg:-my-3 lg:py-10' : 'border border-lp-line bg-white shadow-soft'}`}>
                 {p.popular && <span className="absolute -top-3 left-7 rounded-full bg-lp-wine px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">Most popular</span>}
                 <h3 className="text-lg font-bold">{p.name}</h3>
                 <p className={`mt-1 text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/55'}`}>{p.pitch}</p>
-                <p className="mt-6 flex items-end gap-2">
-                  <span className="font-garamond text-[2.9rem] font-medium leading-none">{p.price}</span>
-                  <span className={`pb-1 text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/50'}`}>{p.per}</span>
-                </p>
+                <p className="mt-6 text-2xl font-bold">{p.storage}</p>
+                <p className={`text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/60'}`}>of photo uploads</p>
+                <p className="mt-5 font-garamond text-[2.7rem] font-medium leading-none">{p.price}</p>
+                <p className={`mt-1.5 text-sm ${p.popular ? 'text-white/60' : 'text-lp-ink/60'}`}>for 12 months</p>
                 <ul className="mt-7 flex-1 space-y-3 text-sm">
-                  {p.items.map((it) => (
+                  {PLAN_ITEMS.map((it) => (
                     <li key={it} className="flex gap-2.5"><Check size={17} className={`mt-px shrink-0 ${p.popular ? 'text-lp-line2' : 'text-lp-wine'}`} />{it}</li>
                   ))}
                 </ul>
-                <a href={wa(`Hi Madhu, I'm interested in the Mad Album ${p.name} plan (${p.price}).`)} target="_blank" rel="noreferrer"
+                <a href={wa(`Hi Madhu, I'm interested in the Mad Album ${p.name} plan (${p.storage}, ${p.price}).`)} target="_blank" rel="noreferrer"
                   className={`mt-8 rounded-full py-3 text-center text-sm font-bold ${p.popular ? 'bg-lp-wine text-white hover:bg-lp-wine2' : 'border border-lp-line2 hover:bg-lp-stone'}`}>
                   Get {p.name}
                 </a>
@@ -381,11 +372,11 @@ export default function LandingPage() {
             ))}
           </div>
           <div className="mx-auto mt-10 flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl border border-lp-line bg-white px-6 py-4 text-sm sm:flex-row">
-            <span><b>Need more?</b> Add 10,000 photo uploads any time for <b>₹699</b>.</span>
+            <span><b>Need more?</b> Add 100 GB any time for <b>₹1,999</b>.</span>
             <span className="text-lp-ink/50">Prices plus GST as applicable.</span>
           </div>
           <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-lp-ink/50">
-            All plans include selfie search, your branding, chapters, downloads, QR codes and WhatsApp support.
+            Every plan also includes album links, QR codes, favourites, downloads, Google Drive import and WhatsApp support. Mad Album keeps a 1920 pixel copy of each photo, not the original.
           </p>
         </div>
       </section>
