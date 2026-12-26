@@ -294,6 +294,7 @@ app = create_app()
 
 
 # Root endpoint
+@app.head("/", include_in_schema=False)
 @app.get(
     "/",
     tags=["root"],
@@ -330,6 +331,7 @@ if os.environ.get("FRONTEND_DIST"):
     from starlette.responses import FileResponse
     from fastapi import HTTPException
 
+    @app.head("/{frontend_path:path}", include_in_schema=False)
     @app.get("/{frontend_path:path}", include_in_schema=False)
     async def frontend_page(frontend_path: str):
         if frontend_path.startswith(("api/", "storage/")):
